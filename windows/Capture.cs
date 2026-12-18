@@ -21,6 +21,7 @@ namespace Emite {
         IntPtr handle;
         uint process;
         string label, display;
+        public bool IsMonitor {get {return display!=null;}}
         public bool IsDisplay(string name) {return display==name;}
         public override string ToString() { return label; }
 

@@ -1,11 +1,64 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Windows.Forms;
 
 namespace Emite {
+    sealed partial class MainWindow {
+        internal void CheckInterface(Action<bool,string> check) {
+            StartPosition=FormStartPosition.Manual;
+            Location=new Point(-16000,-16000);
+            ShowInTaskbar=false;
+            Show();
+            es=true;
+            Render();
+            check(home.Visible && !live.Visible && destinations[0].Selected &&
+                  window.Selected && !audio.Selected,"Window-only default with audio off");
+            screen.PerformClick();
+            audio.PerformClick();
+            check(screen.Selected && !window.Selected && description.Text.StartsWith("Pantalla completa · Con audio"),
+                  "Spanish source and audio summary");
+            BeginInvoke(new Action(delegate {
+                var sheet=Application.OpenForms.OfType<Sheet>().Single();
+                sheet.Controls.OfType<Tile>().Single(x=>x.Text=="English").PerformClick();
+                ((Button)sheet.AcceptButton).PerformClick();
+            }));
+            settings.PerformClick();
+            check(!es && audio.Selected && screen.Selected && description.Text.StartsWith("Full screen · With audio"),
+                  "Switch language without losing choices");
+            BeginInvoke(new Action(delegate {Application.OpenForms.OfType<Sheet>().Single().Close();}));
+            start.PerformClick();
+            check(session==null && home.Visible && screen.Selected,"Cancel picker without capturing");
+            BeginInvoke(new Action(delegate {
+                var sheet=Application.OpenForms.OfType<Sheet>().Single();
+                sheet.Controls.OfType<Tile>().Single(x=>x.Text=="AirPlay").PerformClick();
+                sheet.Controls.OfType<TextBox>().Single().Text="192.168.1.40";
+                ((Button)sheet.AcceptButton).PerformClick();
+            }));
+            manual.PerformClick();
+            check(mode==2 && target=="192.168.1.40:7000" && summary.Text.Contains("AirPlay"),
+                  "Manual destination and default port");
+            destinations[0].PerformClick();
+            check(mode==0 && target=="" && targetName=="","Clear previous receiver");
+            session=new Session(IPAddress.Loopback);
+            try {
+                Render();
+                check(!home.Visible && live.Visible && start.Text=="Stop sharing","Session controls");
+                freeze.PerformClick();
+                check(paused && !zoom.Enabled && freeze.Text=="Resume","Freeze disables zoom");
+                privacy.PerformClick();
+                check(hidden && !paused && !freeze.Enabled,"Privacy replaces frozen image");
+                privacy.PerformClick();
+                check(!hidden && zoom.Enabled && freeze.Enabled,"Resume presentation");
+                start.PerformClick();
+                check(session==null && home.Visible && !live.Visible && !large,"Stop returns to setup");
+            } finally {Stop();Hide();}
+        }
+    }
+
     static class Tests {
         static void Check(bool success,string name) {
             if(!success) throw new Exception(name);
@@ -21,8 +74,7 @@ namespace Emite {
         public static int Run() {
             try {
                 using(var window=new MainWindow()) {
-                    window.CreateControl();
-                    Check(window.Controls.Count>10,"Windows UI");
+                    window.CheckInterface(Check);
                 }
                 using(var sample=new Form {FormBorderStyle=FormBorderStyle.None, ShowInTaskbar=false,
                           StartPosition=FormStartPosition.Manual, Location=new Point(-16000,-16000),

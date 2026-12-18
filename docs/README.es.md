@@ -2,18 +2,20 @@
 
 <p align="center"><img src="img/emite.svg" width="100%" alt="Emite comparte una ventana con la pizarra y el móvil"></p>
 
-<p align="center"><a href="#instalación">Descargar 0.9.20</a> &nbsp; · &nbsp; <a href="USO.md">Guía de uso</a> &nbsp; · &nbsp; <a href="#compatibilidad">Compatibilidad</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Informar de un fallo</a></p>
+<p align="center"><a href="#instalación">Arch Linux 0.9.20</a> &nbsp; · &nbsp; <a href="../windows/README.md#español">Windows x64</a> &nbsp; · &nbsp; <a href="USO.md">Guía de uso</a> &nbsp; · &nbsp; <a href="#compatibilidad">Compatibilidad</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Informar de un fallo</a></p>
 
-# Emite · Compartir pantalla en Linux con Wayland
+# Emite · Compartir pantalla en Linux y Windows
 
 Proyecta una ventana en la pizarra por **Miracast, Google Cast o AirPlay**. El alumnado puede seguir la clase en el navegador escaneando un QR, sin instalar nada. También puedes compartir solo por la red local si el aula no tiene pizarra.
 
-**[Windows 10/11 x64 · Versión preliminar](../windows/README.md#español)** · Audio del sistema, QR, Google Cast, AirPlay de vídeo clásico y Miracast mediante Windows. [Compilaciones de Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) · [Pruebas y paquetes de Arch](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml)
+| [Arch Linux y CachyOS](#instalación) | [Windows 10 y 11 x64](../windows/README.md#español) |
+|:---:|:---:|
+| ![Emite en Arch con receptores de prueba](img/inicio.png) | ![Emite en Windows con Una ventana seleccionada y el audio apagado](img/windows-es.png) |
+| [Paquetes y pruebas](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml) | [ZIP portátil y pruebas](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) |
 
-<p align="center"><img src="img/inicio.png" width="680" alt="Ventana de Emite con Compartir por enlace y Una ventana seleccionados, y el audio desactivado"></p>
-<p align="center"><sub>Captura real del modo de prueba con receptores simulados.</sub></p>
+**Novedades de Windows** · Elige el destino y qué compartir en la misma pantalla. Revisa el resumen inferior antes de confirmar. Durante la emisión puedes copiar el enlace, mostrar el QR y abrir Mini. [Guía de Windows y límites de compatibilidad](../windows/README.md#español).
 
-## Una clase con Emite
+## Una clase con Emite en Linux
 
 1. **Elige el destino.** Selecciona una pizarra o un televisor cercano. Si solo necesitas el navegador, pulsa **Compartir por enlace**.
 2. **Elige la fuente.** Comparte una ventana para dejar el resto del escritorio fuera de la proyección. Activa el audio solo si quieres transmitir el sonido de todo el equipo. Confirma la selección en el portal de tu escritorio.

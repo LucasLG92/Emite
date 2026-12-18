@@ -1,142 +1,243 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Emite {
     sealed partial class MainWindow {
-        readonly ComboBox output=new ComboBox(), receiver=new ComboBox();
-        readonly CheckBox sound=new CheckBox();
-        Button search,connect,mini;
-        Label outputLabel,details;
-        Projection projection;
-        bool scanning;
-        sealed class Device {
-            public string Kind,Address,Name;
-            public override string ToString() {return Name+"   "+Address;}
-        }
-
-        void AddDestinations() {
-            outputLabel=AddLabel(28,255,425,24,14,mint);
-            AddList(output,285,225);
-            output.Items.AddRange(new object[]{"QR / Web","Google Cast","AirPlay · Video","Miracast"});
-            sound.SetBounds(265,281,200,34);
-            sound.ForeColor=Color.White;
-            Controls.Add(sound);
-            receiver.SetBounds(28,332,278,34);
-            receiver.DropDownWidth=400;
-            receiver.FlatStyle=FlatStyle.Flat;
-            Controls.Add(receiver);
-            search=AddButton(316,325,126,Scan);
-            connect=AddButton(316,325,126,Projection.Connect);
-            details=AddLabel(28,373,648,45,14,mint);
-            mini=AddButton(558,493,116,Mini);
-            output.SelectedIndexChanged+=delegate {LoadReceivers(); Render();};
-            output.SelectedIndex=0;
-            KeyPreview=true;
-            KeyDown+=delegate(object sender,KeyEventArgs e) {
-                if(!e.Control || !e.Shift || session==null) return;
-                switch(e.KeyCode) {
-                    case Keys.Z: zoom.PerformClick();break;
-                    case Keys.F: freeze.PerformClick();break;
-                    case Keys.P: privacy.PerformClick();break;
-                    case Keys.S: start.PerformClick();break;
-                    case Keys.M: mini.PerformClick();break;
-                    default:return;
-                }
-                e.SuppressKeyPress=true;
-            };
-        }
-
-        readonly System.Collections.Generic.Dictionary<Button,Action> commands=
-            new System.Collections.Generic.Dictionary<Button,Action>();
         Form compact;
+        Label miniStatus;
+        static IEnumerable<IPAddress> Networks() {
+            foreach(var nic in NetworkInterface.GetAllNetworkInterfaces()) {
+                if(nic.OperationalStatus!=OperationalStatus.Up) continue;
+                foreach(var unicast in nic.GetIPProperties().UnicastAddresses) {
+                    var ip=unicast.Address;
+                    if(ip.AddressFamily!=AddressFamily.InterNetwork) continue;
+                    var b=ip.GetAddressBytes();
+                    if(b[0]==10 || (b[0]==192 && b[1]==168) || (b[0]==172 && b[1]>=16 && b[1]<=31)) yield return ip;
+                }
+            }
+            yield return IPAddress.Loopback;
+        }
+
+        void Settings() {
+            using(var sheet=new Sheet(T("Sharing settings","Ajustes de emisión"),390)) {
+                Theme.Label(sheet,20,47,450,28,T("Language","Idioma"),15,true);
+                var en=new Tile(sheet,20,82,220,42,"","",delegate {});
+                var spanish=new Tile(sheet,250,82,220,42,"","",delegate {});
+                bool useSpanish=es;
+                Action show=delegate {en.Set("English","",!useSpanish);spanish.Set("Español","",useSpanish);};
+                en.Run=delegate {useSpanish=false;show();};spanish.Run=delegate {useSpanish=true;show();};show();
+                Theme.Label(sheet,20,139,450,28,T("Local IPv4 address","Dirección IPv4 local"),15,true);
+                var list=sheet.List(171,120);
+                foreach(var ip in Networks().Distinct()) list.Items.Add(ip);
+                list.SelectedIndex=Math.Max(0,list.Items.IndexOf(local));
+                Theme.Label(sheet,20,293,450,28,T("127.0.0.1 only works on this PC.","127.0.0.1 solo funciona en este PC."),13);
+                sheet.Accept(T("Apply","Aplicar"),delegate {
+                    es=useSpanish;
+                    local=(IPAddress)list.SelectedItem;
+                    sheet.DialogResult=DialogResult.OK;
+                });
+                if(sheet.ShowDialog(this)==DialogResult.OK) Render();
+            }
+        }
+
+        bool PickSource() {
+            using(var sheet=new Sheet(full?T("Select a screen","Elige una pantalla"):T("Select a window","Elige una ventana"),430)) {
+                var info=Theme.Label(sheet,20,46,450,60,"",14);
+                var list=sheet.List(110,240);
+                var accept=sheet.Accept(T("Share","Compartir"),delegate {
+                    if(list.SelectedIndex<0) return;
+                    source=(Capture)list.SelectedItem;
+                    sheet.DialogResult=DialogResult.OK;
+                });
+                Action refresh=delegate {
+                    list.Items.Clear();
+                    foreach(var item in Emite.Capture.Sources(T("Screen","Pantalla")))
+                        if(item.IsMonitor==full && !(mode==3 && item.IsDisplay(target))) list.Items.Add(item);
+                    if(list.Items.Count>0) list.SelectedIndex=0;
+                    accept.Enabled=list.Items.Count>0;
+                    info.Text=!accept.Enabled?T("No available sources. Open or restore a window and refresh.",
+                        "No hay fuentes disponibles. Abre o restaura una ventana y pulsa Actualizar."):
+                        full?T("Everything on this screen will be visible, including notifications and the QR code.",
+                        "Se verá todo lo que haya en la pantalla, incluidas las notificaciones y el QR."):
+                        T("Only the selected window will be shown. Keep it open during sharing.",
+                        "Solo se verá la ventana seleccionada. Mantenla abierta durante la emisión.");
+                };
+                list.DoubleClick+=delegate {accept.PerformClick();};
+                new Tile(sheet,20,370,145,41,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
+                refresh();
+                return sheet.ShowDialog(this)==DialogResult.OK;
+            }
+        }
+
+        void ChooseDestination(int index) {
+            if(index==0) {mode=0;target=targetName="";Render();}
+            else if(index==3) Wireless();
+            else Receiver(index,true);
+        }
+
+        void Wireless() {
+            using(var sheet=new Sheet("Miracast",414)) {
+                Theme.Label(sheet,20,47,450,74,T(
+                    "Connect with Win + K, choose Extend, then refresh. Windows manages the display's audio separately.",
+                    "Conecta con Win + K, elige Extender y pulsa Actualizar. Windows controla por separado el sonido de la pantalla."),14);
+                var list=sheet.List(182,120);
+                var accept=sheet.Accept(T("Select display","Elegir pantalla"),delegate {
+                    if(list.SelectedIndex<0) return;
+                    mode=3;target=targetName=(string)list.SelectedItem;sheet.DialogResult=DialogResult.OK;
+                });
+                var empty=Theme.Label(sheet,20,305,450,42,T("No extended display found.","No hay pantallas extendidas."),13);
+                Action refresh=delegate {
+                    list.Items.Clear();
+                    foreach(var monitor in Screen.AllScreens.Where(s=>!s.Primary)) list.Items.Add(monitor.DeviceName);
+                    if(list.Items.Count>0) list.SelectedIndex=0;
+                    accept.Enabled=list.Items.Count>0;empty.Visible=!accept.Enabled;
+                };
+                new Tile(sheet,20,127,215,42,"\uEC15","",Projection.Connect).Set("Win + K");
+                new Tile(sheet,245,127,225,42,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
+                refresh();
+                if(sheet.ShowDialog(this)==DialogResult.OK) Render();
+            }
+        }
+
+        static string FindDevices() {
+            using(var process=Process.Start(Media.Command("--discover"))) {
+                process.BeginErrorReadLine();
+                var lines=process.StandardOutput.ReadToEndAsync();
+                if(!process.WaitForExit(9000)) {process.Kill();return "";}
+                return lines.Result;
+            }
+        }
+
+        void Receiver(int initial,bool discover) {
+            using(var sheet=new Sheet(T("Choose a receiver","Elegir receptor"),463)) {
+                int selected=initial;
+                var cast=new Tile(sheet,20,51,220,42,"","",delegate {});
+                var air=new Tile(sheet,250,51,220,42,"","",delegate {});
+                var list=sheet.List(148,120);
+                var note=Theme.Label(sheet,20,95,450,50,"",13);
+                var ip=new TextBox {Bounds=new Rectangle(20,315,450,32),Font=Theme.Font(17),
+                    BackColor=Theme.Dim,ForeColor=Theme.Text,BorderStyle=BorderStyle.FixedSingle};
+                sheet.Controls.Add(ip);
+                Theme.Label(sheet,20,279,450,30,T("Receiver IPv4 and optional port","IPv4 del receptor y puerto opcional"),14,true);
+                var error=Theme.Label(sheet,20,350,450,45,"",13);
+                error.ForeColor=Theme.Red;
+                var rows=new List<string[]>();
+                var addresses=new List<string>();
+                list.SelectedIndexChanged+=delegate {if(list.SelectedIndex>=0) ip.Text=addresses[list.SelectedIndex];};
+                bool searching=false;
+                Action update=delegate {
+                    cast.Set("Google Cast","",selected==1);air.Set("AirPlay","",selected==2);
+                    list.Items.Clear();addresses.Clear();error.Text="";
+                    foreach(var row in rows.Where(row=>row[0]==(selected==1?"cast":"airplay"))) {
+                        addresses.Add(row[1]+":"+row[2]);
+                        list.Items.Add(row[3]+"   ·   "+row[1]);
+                    }
+                    note.Text=searching?T("Looking for nearby devices…","Buscando dispositivos cercanos…"):
+                        list.Items.Count>0?T("Select a device or enter its address.","Selecciona un dispositivo o indica su dirección."):
+                        T("Discover devices or enter the IP shown on the display.","Busca dispositivos o indica la IP que aparece en la pantalla.");
+                };
+                cast.Run=delegate {if(selected!=1) ip.Clear();selected=1;update();};
+                air.Run=delegate {if(selected!=2) ip.Clear();selected=2;update();};
+                if(mode==initial) ip.Text=target;
+                var search=new Tile(sheet,20,403,145,41,"\uE721","",delegate {});
+                search.Set(T("Discover","Buscar"));
+                search.Run=async delegate {
+                    if(searching) return;
+                    searching=true;search.Enabled=false;update();
+                    try {
+                        var result=await Task.Run((Func<string>)FindDevices);
+                        if(sheet.IsDisposed || !sheet.Visible) return;
+                        rows.Clear();
+                        foreach(string line in result.Split('\n')) {
+                            var row=line.Trim().Split('\t');
+                            if(row.Length==4) rows.Add(row);
+                        }
+                        searching=false;search.Enabled=true;update();
+                        if(list.Items.Count==0) note.Text=T("No receiver found. You can enter its IP below.",
+                            "No se encontró un receptor. Puedes indicar su IP abajo.");
+                    } catch(Exception e) {
+                        if(sheet.IsDisposed) return;
+                        searching=false;search.Enabled=true;update();error.Text=e.Message;
+                    }
+                };
+                var accept=sheet.Accept(T("Select receiver","Elegir receptor"),delegate {
+                    int port=selected==1?8009:7000; IPAddress address;
+                    if(!Endpoint(ip.Text,ref port,out address)) {
+                        error.Text=T("Enter a private IPv4 address, e.g. 192.168.1.40.","Introduce una IPv4 privada, por ejemplo 192.168.1.40.");
+                        ip.Focus();return;
+                    }
+                    mode=selected;target=address+":"+port;
+                    targetName=list.SelectedIndex>=0 && addresses[list.SelectedIndex]==target?
+                        list.SelectedItem.ToString():target;
+                    sheet.DialogResult=DialogResult.OK;
+                });
+                list.DoubleClick+=delegate {accept.PerformClick();};
+                update();
+                sheet.Shown+=delegate {if(discover) search.PerformClick();else ip.Focus();};
+                if(sheet.ShowDialog(this)==DialogResult.OK) Render();
+            }
+        }
+
+        void Shortcuts(object sender,KeyEventArgs e) {
+            if(!e.Control || !e.Shift || session==null) return;
+            Tile button;
+            switch(e.KeyCode) {
+                case Keys.Z:button=zoom;break;
+                case Keys.F:button=freeze;break;
+                case Keys.P:button=privacy;break;
+                case Keys.S:button=start;break;
+                case Keys.M:button=mini;break;
+                default:return;
+            }
+            if(button==mini && compact!=null) compact.Close();
+            else if(button.Enabled) button.Run();
+            e.SuppressKeyPress=true;
+        }
+
         void Mini() {
             if(session==null || compact!=null) return;
-            compact=new Form {Text="Emite",TopMost=true,FormBorderStyle=FormBorderStyle.FixedToolWindow,
-                StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(525,50),BackColor=ink};
-            int x=4;
+            compact=new Form {Text="Emite",TopMost=true,FormBorderStyle=FormBorderStyle.None,
+                StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(604,58),BackColor=Theme.Ink,
+                KeyPreview=true,AutoScaleMode=AutoScaleMode.None};
+            Theme.Drag(compact,compact);
+            miniStatus=Theme.Label(compact,10,7,111,44,"",13,true);
+            miniStatus.TextAlign=ContentAlignment.MiddleCenter;
+            Theme.Drag(compact,miniStatus);
+            int x=122;
             foreach(var button in new[]{zoom,freeze,privacy,start}) {
-                var original=button;
-                var small=new Button {Tag=original,Text=button.Text,Left=x,Top=4,Width=125,Height=42,
-                    BackColor=button.BackColor,ForeColor=button.ForeColor,FlatStyle=FlatStyle.Flat};
-                small.Click+=delegate {if(original.Enabled) commands[original]();};
-                compact.Controls.Add(small);
-                x+=130;
+                int width=button==zoom?92:button==start?89:113;
+                var small=new Tile(compact,x,11,width,36,"",button==start?"stop":"",button.Run);
+                small.Tag=button;
+                x+=width+8;
             }
-            compact.FormClosed+=delegate {compact=null; if(!Disposing) WindowState=FormWindowState.Normal;};
+            var back=new Tile(compact,x,11,36,36,"\uE923","",delegate {compact.Close();});
+            back.AccessibleName=T("Restore window","Restaurar ventana");
+            compact.CancelButton=back;compact.KeyDown+=Shortcuts;
+            var oldState=WindowState;
+            compact.FormClosed+=delegate {compact=null;if(!Disposing) WindowState=oldState;};
             compact.Show();
             WindowState=FormWindowState.Minimized;
             SyncMini();
         }
+
         void SyncMini() {
             if(compact==null) return;
-            foreach(Button small in compact.Controls) {
-                var original=(Button)small.Tag;
-                small.Text=original==start?T("Stop","Detener"):original.Text;
+            miniStatus.Text=hidden?T("Private","Privacidad"):paused?T("Frozen","Congelada"):
+                missing?T("Waiting","En espera"):status.Text;
+            foreach(var small in compact.Controls.OfType<Tile>()) {
+                var original=small.Tag as Tile;
+                if(original==null) continue;
+                small.Set(original==start?T("Stop","Detener"):original.Text,"",original.Selected);
                 small.Enabled=original.Enabled;
             }
-        }
-
-        void LoadReceivers() {
-            receiver.Items.Clear();
-            receiver.Text="";
-            receiver.DropDownStyle=output.SelectedIndex==3?ComboBoxStyle.DropDownList:ComboBoxStyle.DropDown;
-            if(output.SelectedIndex==3) {
-                foreach(var monitor in Screen.AllScreens.Where(s=>!s.Primary))
-                    receiver.Items.Add(monitor.DeviceName);
-                if(receiver.Items.Count>0) receiver.SelectedIndex=0;
-            }
-        }
-
-        async void Scan() {
-            if(scanning || session!=null) return;
-            int mode=output.SelectedIndex;
-            scanning=true; Render();
-            try {
-                string result=await Task.Run(delegate {
-                    using(var process=Process.Start(Media.Command("--discover"))) {
-                        process.BeginErrorReadLine();
-                        var lines=process.StandardOutput.ReadToEndAsync();
-                        if(!process.WaitForExit(9000)) {process.Kill();return "";}
-                        return lines.Result;
-                    }
-                });
-                if(IsDisposed || mode!=output.SelectedIndex) return;
-                receiver.Items.Clear();
-                foreach(string row in result.Split('\n')) {
-                    var fields=row.Trim().Split('\t');
-                    if(fields.Length==4 && fields[0]==(mode==1?"cast":"airplay"))
-                        receiver.Items.Add(new Device {Kind=fields[0],Address=fields[1]+":"+fields[2],Name=fields[3]});
-                }
-                if(receiver.Items.Count>0) receiver.SelectedIndex=0;
-                else MessageBox.Show(this,T("No receiver found. Enter its IPv4 address.","No se encontró un receptor. Introduce su dirección IPv4."),"Emite");
-            } catch(Exception e) {MessageBox.Show(this,e.Message,"Emite");}
-            finally {scanning=false; if(!IsDisposed) Render();}
-        }
-
-        void DestinationText(bool live) {
-            int mode=output.SelectedIndex;
-            bool remote=mode==1 || mode==2;
-            outputLabel.Text=T("03    Destination","03    Destino");
-            sound.Text=T("System audio","Audio del sistema");
-            output.Enabled=receiver.Enabled=sound.Enabled=connect.Enabled=!live && !scanning;
-            receiver.Visible=remote || mode==3;
-            search.Visible=remote;
-            search.Enabled=!live && !scanning;
-            start.Enabled=!scanning;
-            search.Text=scanning?"…":T("Discover","Buscar");
-            connect.Visible=mode==3;
-            connect.Text="Win + K";
-            mini.Enabled=live; mini.Text="Mini";
-            details.Text=mode==3?T("Connect with Win + K, choose Extend, then Refresh. Windows controls Miracast sound. The audio checkbox applies to the web link.",
-                "Conecta con Win + K, elige Extender y pulsa Actualizar. Windows controla el sonido de Miracast. La casilla de audio se aplica al enlace web."):
-                remote?T("Discover a receiver or enter its IPv4 address and optional port. Keep both devices on the same trusted network.",
-                "Busca el receptor o escribe su IPv4 y puerto opcional. Conecta ambos equipos a la misma red de confianza."):
-                T("Share the QR or link on your local network. Viewers can unmute the web player.","Comparte el QR o enlace en tu red local. El alumnado puede activar el sonido en el reproductor.");
         }
 
         internal static bool Endpoint(string text,ref int port,out IPAddress address) {
@@ -149,32 +250,29 @@ namespace Emite {
         }
 
         void OpenOutput() {
-            int mode=output.SelectedIndex;
-            var local=(IPAddress)network.SelectedItem;
-            string target="-";
+            string address="-";
             int port=mode==1?8009:7000;
             if(mode==1 || mode==2) {
-                var item=receiver.SelectedItem as Device;
                 IPAddress ip;
-                if(IPAddress.IsLoopback(local) || !Endpoint(item!=null && receiver.Text==item.ToString()?item.Address:receiver.Text,ref port,out ip))
+                if(IPAddress.IsLoopback(local) || !Endpoint(target,ref port,out ip))
                     throw new InvalidOperationException(T("Choose a LAN address and enter the receiver's private IPv4.","Elige una IP local e indica la IPv4 privada del receptor."));
-                target=ip.ToString();
+                address=ip.ToString();
             } else if(mode==3) {
-                var screen=Screen.AllScreens.FirstOrDefault(x=>!x.Primary && x.DeviceName==receiver.Text);
-                if(screen==null || ((Capture)source.SelectedItem).IsDisplay(screen.DeviceName))
+                var screen=Screen.AllScreens.FirstOrDefault(x=>!x.Primary && x.DeviceName==target);
+                if(screen==null || source.IsDisplay(screen.DeviceName))
                     throw new InvalidOperationException(T("Select a different display in Extend mode and refresh.","Selecciona otra pantalla en modo Extender y pulsa Actualizar."));
                 projection=new Projection(screen.Bounds);
                 projection.Show();
             }
             session=new Session(local);
-            if(mode==1 || mode==2 || sound.Checked)
-                session.EnableMedia(mode==1?"cast":mode==2?"airplay":"web",target,port,sound.Checked);
+            if(mode==1 || mode==2 || sound)
+                session.EnableMedia(mode==1?"cast":mode==2?"airplay":"web",address,port,sound);
         }
 
         string previous="";
         void UpdateOutput() {
             if(session==null) return;
-            if(projection!=null && (projection.IsDisposed || !Screen.AllScreens.Any(x=>x.DeviceName==receiver.Text && !x.Primary))) {
+            if(projection!=null && (projection.IsDisposed || !Screen.AllScreens.Any(x=>x.DeviceName==target && !x.Primary))) {
                 Stop();return;
             }
             string state=session.MediaStatus;
@@ -182,7 +280,7 @@ namespace Emite {
             previous=state;
             switch(state) {
                 case "STARTING": details.Text=T("Preparing video…","Preparando vídeo…");break;
-                case "READY": details.Text=output.SelectedIndex==1 || output.SelectedIndex==2?
+                case "READY": details.Text=mode==1 || mode==2?
                     T("Video ready. Waiting for the receiver…","Vídeo listo. Esperando al receptor…"):T("Web video ready","Vídeo web listo");break;
                 case "PIZARRA_VIDEO_ACCEPTED":details.Text=T("AirPlay accepted. Waiting for playback…","AirPlay aceptado. Esperando reproducción…");break;
                 case "PIZARRA_VIDEO_PLAYING":case "CAST_PLAYING": details.Text=T("Receiver reports playback","El receptor confirma reproducción");break;

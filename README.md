@@ -2,18 +2,20 @@
 
 <p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite shares one window with a classroom display and a phone"></p>
 
-<p align="center"><a href="#installation">Download 0.9.20</a> &nbsp; · &nbsp; <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp; <a href="#compatibility">Compatibility</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Report a bug</a></p>
+<p align="center"><a href="#installation">Arch Linux 0.9.20</a> &nbsp; · &nbsp; <a href="windows/README.md#english">Windows x64</a> &nbsp; · &nbsp; <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp; <a href="#compatibility">Compatibility</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Report a bug</a></p>
 
-# Emite · Screen sharing for Linux on Wayland
+# Emite · Screen sharing for Linux and Windows
 
 Cast a single window to a classroom display over **Miracast, Google Cast or AirPlay**. Students can scan a QR code to follow along in their browsers without installing an app. No display in the room? Share directly over the local network.
 
-**[Windows 10/11 x64 preview](windows/README.md#english)** · System audio, QR, Google Cast, classic AirPlay video and Miracast via Windows. [Windows builds](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) · [Arch tests and packages](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml)
+| [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
+|:---:|:---:|
+| ![Emite on Arch with simulated receivers](docs/img/inicio.png) | ![Emite on Windows with One window selected and system audio off](docs/img/windows-en.png) |
+| [Packages and tests](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml) | [Portable ZIP and tests](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) |
 
-<p align="center"><img src="docs/img/inicio.png" width="680" alt="Emite with link sharing and a single window selected, system audio off"></p>
-<p align="center"><sub>Emite in test mode with simulated receivers. The screenshots show the Spanish interface.</sub></p>
+**New on Windows** · Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
 
-## Start a lesson
+## Start a lesson on Linux
 
 1. **Pick a destination.** Select a nearby display or choose **Compartir por enlace** for browser-only sharing.
 2. **Choose what to show.** Select one window to keep your notes off the board. Confirm the capture in your desktop portal. If you enable audio, listeners hear sound from the entire computer.

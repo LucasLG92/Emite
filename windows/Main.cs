@@ -3,8 +3,6 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,19 +11,25 @@ using QRCoder;
 namespace Emite {
     sealed partial class MainWindow : Form {
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-        readonly Color mint=Color.FromArgb(120,235,203);
-        readonly Color panel=Color.FromArgb(36,59,65);
-        readonly Color ink=Color.FromArgb(16,31,37);
         bool es=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="es";
-        readonly ComboBox source=new ComboBox(), network=new ComboBox();
-        readonly PictureBox qr=new PictureBox();
         readonly Timer clock=new Timer { Interval=100 };
-        Label subtitle,sourceLabel,networkLabel,status,hint,notice;
-        Button start,refresh,copy,zoom,freeze,privacy,language;
-        bool paused,hidden,large,busy,missing;
-        int revision;
+        readonly Panel home=new Panel(),live=new Panel();
+        readonly PictureBox qr=new PictureBox();
+        readonly Tile[] destinations=new Tile[4];
+        Tile settings,start,window,screen,audio,manual,copy,zoom,freeze,privacy,mini,restore;
+        Label first,second,devices,summary,description,status,details,liveSource,instructions,elapsed;
+        bool paused,hidden,large,busy,missing,full,sound;
+        int revision,mode;
+        DateTime began;
         Session session;
+        Capture source;
+        Projection projection;
+        IPAddress local;
+        string target="",targetName="";
         string T(string en,string spanish) {return es?spanish:en;}
+        string Destination {get {return mode==0?T("Share by link","Compartir por enlace"):
+            mode==1?"Google Cast":mode==2?"AirPlay":"Miracast";}}
+        string SourceName {get {return full?T("Full screen","Pantalla completa"):T("One window","Una ventana");}}
 
         [STAThread]
         static int Main(string[] args) {
@@ -37,117 +41,163 @@ namespace Emite {
             return 0;
         }
 
-        Label AddLabel(int x,int y,int w,int h,float points,Color color) {
-            var label=new Label { Bounds=new Rectangle(x,y,w,h),ForeColor=color,
-                Font=new Font("Segoe UI",points,FontStyle.Regular,GraphicsUnit.Pixel),
-                TextAlign=ContentAlignment.MiddleLeft };
-            Controls.Add(label); return label;
-        }
-        Button AddButton(int x,int y,int w,Action action) {
-            var b=new Button {Bounds=new Rectangle(x,y,w,42),BackColor=panel,ForeColor=Color.White,
-                FlatStyle=FlatStyle.Flat, Cursor=Cursors.Hand};
-            b.FlatAppearance.BorderSize=0;
-            commands[b]=action;
-            b.Click+=delegate {action();};
-            Controls.Add(b); return b;
-        }
-        void AddList(ComboBox list,int y,int width) {
-            list.Bounds=new Rectangle(28,y,width,32);
-            list.DropDownStyle=ComboBoxStyle.DropDownList;
-            list.FlatStyle=FlatStyle.Flat;
-            list.DropDownWidth=530;
-            Controls.Add(list);
-        }
-
         public MainWindow() {
             Text="Emite";
             AutoScaleMode=AutoScaleMode.None;
-            Font=new Font("Segoe UI",15,FontStyle.Regular,GraphicsUnit.Pixel);
-            ClientSize=new Size(702,625);
+            Font=Theme.Font(14);
+            ClientSize=new Size(880,580);
             StartPosition=FormStartPosition.CenterScreen;
-            FormBorderStyle=FormBorderStyle.FixedSingle;
-            MaximizeBox=false;
-            BackColor=ink;
-            AddLabel(26,12,175,54,38,mint).Text="Emite";
-            subtitle=AddLabel(29,65,620,26,16,Color.White);
-            language=AddButton(590,22,84,delegate {es=!es; if(session==null && !scanning) Reload(); Render();});
-            sourceLabel=AddLabel(28,108,390,25,14,mint);
-            AddList(source,138,414);
-            networkLabel=AddLabel(28,178,390,25,14,mint);
-            AddList(network,208,280);
-            refresh=AddButton(320,199,122,Reload);
-            qr.Bounds=new Rectangle(470,110,204,204);
-            qr.BackColor=Color.White;
-            qr.SizeMode=PictureBoxSizeMode.Zoom;
-            Controls.Add(qr);
-            hint=AddLabel(470,110,204,204,17,Color.LightGray);
-            hint.Padding=new Padding(14);
-            hint.TextAlign=ContentAlignment.MiddleCenter;
-            hint.BackColor=panel;
-            hint.BringToFront();
-            start=AddButton(28,430,265,Toggle);
-            copy=AddButton(303,430,139,Copy);
-            zoom=AddButton(28,493,126,delegate {large=!large; revision++; Render();});
-            freeze=AddButton(164,493,139,delegate {paused=!paused; session.Freeze(paused); revision++; Render();});
-            privacy=AddButton(313,493,129,delegate {
-                hidden=!hidden; paused=false; revision++;
-                session.Freeze(false);
+            FormBorderStyle=FormBorderStyle.None;
+            BackColor=Theme.Ink;
+            DoubleBuffered=true;
+            Theme.Drag(this,this);
+            var brand=Theme.Label(this,54,6,110,38,"Emite",17,true);
+            Theme.Drag(this,brand);
+            settings=new Tile(this,650,7,111,36,"\uE713","plain",Settings);
+            var minimize=new Tile(this,769,13,24,24,"\uE921","circle",delegate {WindowState=FormWindowState.Minimized;});
+            restore=new Tile(this,806,13,24,24,"\uE922","circle",Maximize);
+            var close=new Tile(this,843,13,24,24,"\uE711","circle",Close);
+            minimize.AccessibleName="Minimize / Minimizar";
+            restore.AccessibleName="Maximize / Maximizar";
+            close.AccessibleName="Close / Cerrar";
+            foreach(Control c in new Control[]{settings,minimize,restore,close}) c.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+            home.Bounds=live.Bounds=new Rectangle(82,73,716,410);
+            home.BackColor=live.BackColor=Theme.Ink;
+            Controls.Add(home);Controls.Add(live);
+            home.Paint+=DrawHome;
+            first=Theme.Label(home,51,13,236,36,"",20,true);
+            first.BackColor=Theme.Side;
+            second=Theme.Label(home,364,13,345,36,"",20,true);
+            devices=Theme.Label(home,16,135,270,24,"",13,true);
+            devices.BackColor=Theme.Side;devices.ForeColor=Theme.Muted;
+            string[] glyphs={"\uE71B","\uEC15","\uE7F4","\uE703"};
+            for(int i=0;i<4;i++) {
+                int index=i;
+                var tile=new Tile(home,15,i==0?57:161+(i-1)*58,274,55,glyphs[i],"row",delegate {ChooseDestination(index);});
+                tile.BackColor=Theme.Side;destinations[i]=tile;
+            }
+            manual=new Tile(home,15,343,148,40,"\uE710","plain",delegate {Receiver(mode==2?2:1,false);});
+            manual.BackColor=Theme.Side;
+            window=new Tile(home,328,62,387,59,"\uE8A7","choice",delegate {full=false;Render();});
+            screen=new Tile(home,328,128,387,59,"\uE7F4","choice",delegate {full=true;Render();});
+            audio=new Tile(home,328,204,387,57,"\uE767","switch",delegate {sound=!sound;Render();});
+            summary=Theme.Label(this,96,511,445,25,"",14,true);
+            description=Theme.Label(this,96,536,445,24,"",13);
+            start=new Tile(this,575,514,208,46,"\uE768","primary",Toggle);
+            BuildLive();
+            local=Networks().First();
+            clock.Tick+=delegate {
+                UpdateOutput();
+                if(session==null) return;
+                elapsed.Text=(DateTime.UtcNow-began).ToString(@"hh\:mm\:ss");
+                TickFrame();
+            };
+            FormClosing+=delegate {Stop();};
+            FormClosed+=delegate {clock.Dispose();};
+            KeyPreview=true;KeyDown+=Shortcuts;
+            Resize+=delegate {Arrange();};
+            MouseDoubleClick+=delegate(object sender,MouseEventArgs e) {if(e.Y<50) Maximize();};
+            Arrange();Render();
+        }
+
+        void Maximize() {
+            MaximizedBounds=Screen.FromControl(this).WorkingArea;
+            WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;
+        }
+
+        void Arrange() {
+            if(WindowState==FormWindowState.Minimized) return;
+            int x=(ClientSize.Width-716)/2,y=(ClientSize.Height-580)/2;
+            home.Location=live.Location=new Point(x,73+y);
+            summary.Location=new Point(x+14,ClientSize.Height-69);
+            description.Location=new Point(x+14,ClientSize.Height-44);
+            start.Location=new Point(x+493,ClientSize.Height-66);
+            restore.Glyph=WindowState==FormWindowState.Maximized?"\uE923":"\uE922";
+            restore.Invalidate();
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            base.OnPaint(e);
+            var g=e.Graphics;
+            using(var pen=new Pen(Theme.Line)) {
+                g.DrawRectangle(pen,0,0,Width-1,Height-1);
+                g.DrawLine(pen,0,50,Width,50);
+                g.DrawLine(pen,0,Height-78,Width,Height-78);
+            }
+            var box=new Rectangle(11,8,34,34);
+            Theme.Box(g,box,8,Theme.Dim);
+            Theme.Draw(g,"\uE7F4",box,Theme.Text,18,false,true,true);
+        }
+
+        void DrawHome(object sender,PaintEventArgs e) {
+            Theme.Box(e.Graphics,new Rectangle(0,0,305,397),11,Theme.Side,Theme.Line);
+            using(var pen=new Pen(Theme.Line)) e.Graphics.DrawLine(pen,15,126,290,126);
+            for(int i=0;i<2;i++) {
+                var rect=new Rectangle(15+313*i,18,26,26);
+                Theme.Box(e.Graphics,rect,7,Theme.Dim);
+                Theme.Draw(e.Graphics,(i+1).ToString(),rect,Theme.Text,14,true,true);
+            }
+        }
+
+        void BuildLive() {
+            live.Paint+=delegate(object sender,PaintEventArgs e) {
+                Theme.Box(e.Graphics,new Rectangle(0,0,305,397),11,Theme.Side,Theme.Line);
+            };
+            qr.Bounds=new Rectangle(27,24,250,250);
+            qr.SizeMode=PictureBoxSizeMode.Zoom;qr.BackColor=Color.White;live.Controls.Add(qr);
+            copy=new Tile(live,27,292,250,42,"\uE8C8","",Copy);
+            copy.BackColor=Theme.Side;
+            elapsed=Theme.Label(live,27,344,250,33,"",15,true);
+            elapsed.TextAlign=ContentAlignment.MiddleCenter;elapsed.BackColor=Theme.Side;
+            status=Theme.Label(live,331,11,380,43,"",23,true);
+            liveSource=Theme.Label(live,331,58,381,29,"",14);
+            details=Theme.Label(live,331,88,381,56,"",14);
+            zoom=new Tile(live,331,161,182,46,"\uE8A3","",delegate {large=!large;revision++;Render();});
+            freeze=new Tile(live,524,161,182,46,"\uE769","",delegate {paused=!paused;session.Freeze(paused);revision++;Render();});
+            privacy=new Tile(live,331,217,182,46,"\uED1A","",delegate {
+                hidden=!hidden;paused=false;revision++;session.Freeze(false);
                 if(hidden) {session.Show(null);if(projection!=null) projection.Frame(null);}
                 Render();
             });
-            status=AddLabel(462,426,212,50,15,mint);
-            notice=AddLabel(28,545,646,73,14,Color.LightGray);
-            AddDestinations();
-            clock.Tick+=delegate { UpdateOutput(); TickFrame(); };
-            FormClosing+=delegate {Stop();};
-            Reload(); Render();
-        }
-
-        void Reload() {
-            LoadReceivers();
-            source.Items.Clear(); network.Items.Clear();
-            foreach(var item in Emite.Capture.Sources(T("Screen","Pantalla"))) source.Items.Add(item);
-            if(source.Items.Count>0) source.SelectedIndex=0;
-            foreach(var nic in NetworkInterface.GetAllNetworkInterfaces()) {
-                if(nic.OperationalStatus!=OperationalStatus.Up) continue;
-                foreach(var unicast in nic.GetIPProperties().UnicastAddresses) {
-                    var ip=unicast.Address;
-                    if(ip.AddressFamily!=AddressFamily.InterNetwork) continue;
-                    var b=ip.GetAddressBytes();
-                    if(b[0]==10 || (b[0]==192 && b[1]==168) || (b[0]==172 && b[1]>=16 && b[1]<=31))
-                        network.Items.Add(ip);
-                }
-            }
-            network.Items.Add(IPAddress.Loopback);
-            network.SelectedIndex=0;
+            mini=new Tile(live,524,217,182,46,"\uE8A7","",Mini);
+            instructions=Theme.Label(live,331,279,378,106,"",14);
         }
 
         void Render() {
-            bool live=session!=null;
-            language.Text=es?"English":"Español";
-            subtitle.Text=T("Share a window or screen with your class","Comparte una ventana o pantalla con tu clase");
-            sourceLabel.Text=T("01    What to share","01    Qué compartir");
-            networkLabel.Text=T("02    Local IPv4 address","02    Dirección IPv4 local");
-            hint.Visible=!live;
-            qr.Visible=live;
-            hint.Text=T("Your QR code will appear here when you start sharing.","Aquí aparecerá tu código QR al empezar a compartir.");
-            refresh.Text=T("Refresh","Actualizar");
-            source.Enabled=network.Enabled=refresh.Enabled=!live;
-            start.Text=live?T("Stop sharing","Detener emisión"):T("Start sharing","Empezar a compartir");
-            start.BackColor=live?Color.LightSalmon:mint;
-            start.ForeColor=ink;
-            copy.Text=T("Copy link","Copiar enlace");
-            zoom.Text=large?"Zoom 1×":"Zoom 2×";
-            freeze.Text=paused?T("Resume","Reanudar"):T("Freeze","Congelar");
-            privacy.Text=hidden?T("Show","Mostrar"):T("Privacy","Privacidad");
-            copy.Enabled=privacy.Enabled=live;
-            zoom.Enabled=live && !hidden && !paused;
-            freeze.Enabled=live && !hidden;
-            status.Text=!live?T("Ready","Preparado"):hidden?T("Private","Privacidad"):paused?T("Frozen","Congelada"):
+            bool active=session!=null;
+            live.Visible=active;home.Visible=!active;
+            settings.Enabled=!active;
+            settings.Set(T("Settings","Ajustes"));
+            first.Text=T("Destination","Destino");
+            second.Text=T("What to share","Qué compartir");
+            devices.Text=T("Nearby devices","Dispositivos cercanos");
+            destinations[0].Set(T("Share by link","Compartir por enlace"),T("QR code for the local network","Código QR para la red local"),mode==0);
+            destinations[1].Set("Google Cast",mode==1?targetName:T("Find a receiver","Buscar un receptor"),mode==1);
+            destinations[2].Set("AirPlay",mode==2?targetName:T("Classic video","Vídeo clásico"),mode==2);
+            destinations[3].Set("Miracast",mode==3?targetName:T("Wireless display","Pantalla inalámbrica"),mode==3);
+            manual.Set(T("Add by IP","Añadir por IP"));
+            window.Set(T("One window","Una ventana"),T("Only the selected window will be shown","Solo se verá la ventana que elijas"),!full);
+            screen.Set(T("Full screen","Pantalla completa"),T("Notifications will also be visible","También se verán las notificaciones"),full);
+            audio.Set(T("System audio","Audio del sistema"),mode==3?
+                T("Web link only. Windows controls Miracast","Solo enlace web. Windows controla Miracast"):
+                T("Includes sound from all apps","Incluye el sonido de todas las aplicaciones"),sound);
+            summary.Text=Destination+(mode==0?"":"  ·  "+targetName);
+            description.Text=SourceName+" · "+(sound?T("With audio","Con audio"):T("No audio","Sin audio"));
+            if(local!=null && IPAddress.IsLoopback(local)) description.Text+=T(" · This PC only"," · Solo este PC");
+            start.Style=active?"stop":"primary";start.Glyph=active?"\uE71A":"\uE768";
+            start.Set(active?T("Stop sharing","Detener emisión"):T("Start sharing","Empezar a compartir"));
+            if(!active) return;
+            zoom.Set(large?"Zoom 1×":"Zoom 2×","",large);
+            freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
+            privacy.Set(hidden?T("Show","Mostrar"):T("Privacy","Privacidad"),"",hidden);
+            mini.Set("Mini");copy.Set(T("Copy link","Copiar enlace"));
+            zoom.Enabled=!hidden && !paused;freeze.Enabled=!hidden;
+            status.Text=hidden?T("Privacy on","Privacidad activada"):paused?T("Frozen","Imagen congelada"):
                 missing?T("Waiting for source","Esperando la fuente"):T("Sharing","Emitiendo");
-            notice.Text=T("Trusted networks only. Anyone with the link can view. HTTP · 127.0.0.1 is local only.\nBuffered video and sound may continue briefly after pausing.",
-            "Usa una red de confianza. Quien tenga el enlace podrá ver la emisión. HTTP · 127.0.0.1 local.\nAl pausar pueden reproducirse unos segundos de vídeo y audio ya enviados.");
-            DestinationText(live);
+            liveSource.Text=source==null?SourceName:source.ToString();
+            instructions.Text=T("Only share the QR on trusted networks. Check the display before opening sensitive content. Buffered video and audio can continue briefly.",
+                "Comparte el QR solo en redes de confianza. Antes de abrir información privada, comprueba la pantalla. Pueden reproducirse unos segundos de vídeo y audio ya enviados.");
             SyncMini();
         }
 
@@ -159,23 +209,30 @@ namespace Emite {
 
         void Toggle() {
             if(session!=null) {Stop();return;}
-            if(source.SelectedIndex<0) return;
+            if((mode==1 || mode==2) && IPAddress.IsLoopback(local)) {
+                MessageBox.Show(this,T("Choose a local network address in Settings to reach the receiver.",
+                    "Elige la dirección de la red local en Ajustes para conectar con el receptor."),"Emite");
+                Settings();return;
+            }
+            if(!PickSource()) return;
             try {
                 OpenOutput();
                 qr.Image=MakeQr(session.Url);
-                revision++; missing=true;
-                Render(); clock.Start(); TickFrame();
+                began=DateTime.UtcNow;elapsed.Text="00:00:00";
+                details.Text=IPAddress.IsLoopback(local)?T("Local preview on this PC only","Vista local solo en este PC"):
+                    T("Scan the QR code or copy the link.","Escanea el QR o copia el enlace.");
+                revision++;missing=true;Render();clock.Start();TickFrame();
             } catch(Exception e) {Stop();MessageBox.Show(this,e.Message,"Emite");}
         }
 
         void Stop() {
-            revision++; clock.Stop();
+            revision++;clock.Stop();
             if(compact!=null) compact.Close();
             if(projection!=null) {projection.Dispose();projection=null;}
             previous="";
             if(session!=null) session.Dispose();
-            session=null;
-            var old=qr.Image; qr.Image=null; if(old!=null) old.Dispose();
+            session=null;source=null;
+            var old=qr.Image;qr.Image=null;if(old!=null) old.Dispose();
             paused=hidden=large=missing=false;
             Render();
         }
@@ -184,20 +241,20 @@ namespace Emite {
             if(busy || session==null || paused || hidden) return;
             busy=true;
             int id=revision;
-            var item=(Capture)source.SelectedItem;
+            var item=source;
             bool magnify=large;
             byte[] data=null;
-            try { data=await Task.Run(()=>item.Read(magnify)); }
-            catch(Exception) { data=null; }
+            try {data=await Task.Run(()=>item.Read(magnify));}
+            catch(Exception) {data=null;}
             finally {busy=false;}
             if(id!=revision || session==null) return;
             session.Show(data);
             if(projection!=null && !projection.IsDisposed) projection.Frame(data);
-            if(missing!=(data==null)) { missing=data==null; Render(); }
+            if(missing!=(data==null)) {missing=data==null;Render();}
         }
 
         void Copy() {
-            try {Clipboard.SetText(session.Url);status.Text=T("Link copied","Enlace copiado");}
+            try {Clipboard.SetText(session.Url);copy.Set(T("Link copied","Enlace copiado"));}
             catch(ExternalException e) {MessageBox.Show(this,e.Message,"Emite");}
         }
     }
