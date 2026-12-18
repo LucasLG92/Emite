@@ -1,0 +1,214 @@
+#!/usr/bin/python3
+"""Mirror Emite's player in a disposable Chrome profile over private pipes."""
+import json
+import os
+import select
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+
+from gi.repository import Gio
+
+
+class Stopped(Exception):
+    """Emite closed the session."""
+
+
+class DevToolsCommandError(RuntimeError):
+    """Chrome rejected an individual DevTools command."""
+
+
+class DevTools:
+    def __init__(self, reader, writer):
+        self.reader = reader
+        self.writer = writer
+        self.buffer = bytearray()
+        self.sequence = 0
+        self.session = None
+        self.sinks = []
+        self.loaded = False
+        self.device_id = None
+        self.route_seen = False
+        self.route_lost = False
+
+    def read(self, deadline=None):
+        while True:
+            timeout = None if deadline is None else deadline - time.monotonic()
+            if timeout is not None and timeout <= 0:
+                raise TimeoutError()
+            if b'\0' in self.buffer:
+                break
+            ready, _, _ = select.select([self.reader, sys.stdin], [], [], timeout)
+            if sys.stdin in ready:
+                raise Stopped()
+            if not ready:
+                raise TimeoutError()
+            chunk = os.read(self.reader, 65536)
+            if not chunk:
+                raise RuntimeError('Chrome se ha cerrado')
+            self.buffer.extend(chunk)
+        record, _, rest = self.buffer.partition(b'\0')
+        self.buffer = rest
+        message = json.loads(record)
+        if self.session and message.get('sessionId') == self.session:
+            if message.get('method') == 'Page.loadEventFired':
+                self.loaded = True
+            elif message.get('method') == 'Cast.sinksUpdated':
+                self.sinks = message['params']['sinks']
+                if self.device_id:
+                    current = next((s for s in self.sinks if s['id'] == self.device_id), {})
+                    if current.get('session'):
+                        self.route_seen = True
+                    elif self.route_seen:
+                        self.route_lost = True
+            elif message.get('method') in ('Inspector.detached', 'Inspector.targetCrashed'):
+                raise RuntimeError('Se cerró la pestaña')
+        if (message.get('method') == 'Target.detachedFromTarget'
+                and message.get('params', {}).get('sessionId') == self.session):
+            raise RuntimeError('Se cerró la pestaña')
+        return message
+
+    def send(self, method, params=None, browser=False):
+        self.sequence += 1
+        request = {'id': self.sequence, 'method': method, 'params': params or {}}
+        if self.session and not browser:
+            request['sessionId'] = self.session
+        self.writer.write(json.dumps(request).encode() + b'\0')
+        self.writer.flush()
+        return self.sequence
+
+    def call(self, method, params=None, timeout=12):
+        request = self.send(method, params)
+        deadline = time.monotonic() + timeout
+        while True:
+            message = self.read(deadline)
+            if message.get('id') == request:
+                if 'error' in message:
+                    raise DevToolsCommandError(method)
+                return message['result']
+
+    def open_player(self, url):
+        pages = self.call('Target.getTargets')['targetInfos']
+        target = next((p['targetId'] for p in pages if p['type'] == 'page' and p['url'] == 'about:blank'), None)
+        if target is None:
+            target = self.call('Target.createTarget', {'url': 'about:blank'})['targetId']
+        self.session = self.call('Target.attachToTarget', {'targetId': target, 'flatten': True})['sessionId']
+        self.call('Page.enable')
+        self.loaded = False
+        self.call('Page.navigate', {'url': url + '#emite-cast'})
+        deadline = time.monotonic() + 20
+        while not self.loaded:
+            self.read(deadline)
+        playback = self.call('Runtime.evaluate', {
+            'expression': """new Promise(resolve => {
+                const video = document.querySelector('video');
+                if (!video) return resolve(false);
+                video.requestVideoFrameCallback(() => resolve(true));
+                setTimeout(() => resolve(false), 12000);
+            })""", 'awaitPromise': True, 'returnByValue': True
+        }, timeout=15)
+        if playback['result'].get('value') is not True:
+            raise RuntimeError('El reproductor no recibió vídeo')
+
+        return target
+
+    def mirror(self, url, device_id):
+        target = self.open_player(url)
+        self.device_id = 'cast:' + device_id.replace('-', '').lower()
+        self.call('Cast.enable')
+        deadline = time.monotonic() + 18
+        while True:
+            sink = next((s for s in self.sinks if s['id'] == self.device_id), None)
+            if sink:
+                name = sink['name']
+                if sum(s['name'] == name for s in self.sinks) != 1 or sink.get('session'):
+                    raise RuntimeError('Selecciona el receptor en Chrome')
+                break
+            self.read(deadline)
+        self.call('Cast.startTabMirroring', {'sinkName': name}, timeout=45)
+        print('CAST_STARTED', flush=True)
+        try:
+            window = self.call('Browser.getWindowForTarget', {'targetId': target})
+            self.call('Browser.setWindowBounds', {'windowId': window['windowId'], 'bounds': {'windowState': 'minimized'}})
+        except (DevToolsCommandError, TimeoutError):
+            pass
+        deadline = time.monotonic() + 5 if os.environ.get('EMITE_CAST_PLAYER_STATS') == '1' else None
+        while not self.route_lost:
+            if deadline is None or time.monotonic() < deadline:
+                try:
+                    self.read(deadline)
+                except TimeoutError:
+                    pass
+                continue
+            try:
+                reading = self.call('Runtime.evaluate', {
+                    'expression': """(() => {
+                        const v = document.querySelector('video');
+                        if (!v || !Number.isFinite(v.currentTime)) return null;
+                        const q = v.getVideoPlaybackQuality();
+                        return [q.totalVideoFrames, q.droppedVideoFrames, Math.round(v.currentTime * 1000)];
+                    })()""", 'returnByValue': True
+                }, timeout=2)
+            except TimeoutError:
+                reading = {}
+            except DevToolsCommandError:
+                # The optional snapshot can be unavailable while a tab is suspended.
+                reading = {}
+            values = reading.get('result', {}).get('value')
+            if isinstance(values, list) and len(values) == 3 and all(type(v) is int and v >= 0 for v in values):
+                print('CAST_PLAYER', *values, flush=True)
+            deadline = time.monotonic() + 5
+        print('CAST_ENDED', flush=True)
+
+
+@contextmanager
+def chrome(profile):
+    browser_input, writer = os.pipe()
+    reader, browser_output = os.pipe()
+    with os.fdopen(writer, 'wb') as outgoing, os.fdopen(reader, 'rb', buffering=0) as incoming:
+        launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
+        launcher.take_fd(browser_input, 3)
+        launcher.take_fd(browser_output, 4)
+        process = launcher.spawnv([
+            'google-chrome-stable', '--remote-debugging-pipe', '--user-data-dir=' + profile,
+            '--no-first-run', '--no-default-browser-check', '--disable-sync', '--mute-audio',
+            '--password-store=basic', '--no-proxy-server',
+            '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720',
+            'about:blank'
+        ])
+        launcher.close()
+        api = DevTools(incoming.fileno(), outgoing)
+        try:
+            yield api
+        finally:
+            try:
+                api.send('Browser.close', browser=True)
+            except (OSError, ValueError):
+                pass
+            # Closing the private browser ends only routes initiated by this profile.
+            outgoing.close()
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                if select.select([incoming], [], [], max(0, deadline - time.monotonic()))[0]:
+                    if not os.read(incoming.fileno(), 65536):
+                        break
+            else:
+                process.force_exit()
+            process.wait(None)
+
+
+if __name__ == '__main__':
+    try:
+        url = sys.stdin.buffer.readline(4096).decode().strip()
+        if not url.startswith('http://'):
+            raise ValueError('Falta la dirección del vídeo')
+        with tempfile.TemporaryDirectory(prefix='emite-cast-', dir=os.getenv('XDG_RUNTIME_DIR')) as profile:
+            with chrome(profile) as api:
+                api.mirror(url, sys.argv[1])
+    except Stopped:
+        pass
+    except Exception as error:
+        print('CAST_FAILED', flush=True)
+        print('Emite Cast:', type(error).__name__, file=sys.stderr)
+        sys.exit(1)

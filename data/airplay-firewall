@@ -1,0 +1,64 @@
+#!/usr/bin/bash -p
+set -euo pipefail
+export LC_ALL=C
+
+[[ $# == 2 && $EUID == 0 && ${PKEXEC_UID:-} =~ ^[1-9][0-9]*$ ]] || exit 2
+readonly peer=$1 pid=$2
+[[ $peer =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && $pid =~ ^[1-9][0-9]*$ ]] || exit 2
+
+pizarra_running() {
+    [[ $(/usr/bin/stat -c %u -- "/proc/$pid") == "$PKEXEC_UID" ]] &&
+        [[ $(<"/proc/$pid/comm") == pizarra ]]
+}
+
+pizarra_running || exit 2
+if ! /usr/bin/iptables --wait 3 -S ufw-before-input >/dev/null 2>&1; then
+    printf 'NO_UFW\n'
+    exit 0
+fi
+
+route=$(/usr/bin/ip -4 -o route get "$peer") || exit 2
+read -r destination dev interface src address _ <<<"$route"
+[[ $destination == "$peer" && $dev == dev && $src == src &&
+   $interface != lo && $interface =~ ^[a-zA-Z0-9_.-]+$ &&
+   $address =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || exit 2
+readonly interface address
+
+rule=()
+next_rule=()
+cleanup() {
+    if (( ${#next_rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${next_rule[@]}" >/dev/null 2>&1 || true
+    fi
+    if (( ${#rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 0' INT TERM HUP
+
+wait_open() {
+    local status
+    if IFS= read -r -t "$1"; then
+        exit 0
+    else
+        status=$?
+    fi
+    (( status > 128 )) || exit 0
+}
+
+wait_open 0.01
+while pizarra_running; do
+    expiry=$(/usr/bin/date -u -d '+120 seconds' '+%Y-%m-%dT%H:%M:%S')
+    next_rule=(-i "$interface" -s "$peer" -d "$address" -p udp --dport 60000:60010
+               -m time --datestop "$expiry" -m comment --comment "pizarra-airplay-$pid-$$" -j ACCEPT)
+    /usr/bin/iptables --wait 3 -I ufw-before-input 1 "${next_rule[@]}" || exit 3
+    if (( ${#rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" || exit 3
+    else
+        printf 'READY\n'
+    fi
+    rule=("${next_rule[@]}")
+    next_rule=()
+    wait_open 60
+done

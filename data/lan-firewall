@@ -1,0 +1,62 @@
+#!/usr/bin/bash -p
+set -euo pipefail
+export LC_ALL=C
+
+[[ $# == 3 && $EUID == 0 && ${PKEXEC_UID:-} =~ ^[1-9][0-9]*$ ]] || exit 2
+readonly address=$1 port=$2 pid=$3
+[[ $address =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && $port =~ ^[1-9][0-9]{3,4}$ &&
+   $pid =~ ^[1-9][0-9]*$ && $port -ge 1024 && $port -le 65535 ]] || exit 2
+
+active_listener() {
+    [[ $(/usr/bin/stat -c %u -- "/proc/$pid") == "$PKEXEC_UID" ]] || return 1
+    [[ $(<"/proc/$pid/comm") == pizarra ]] || return 1
+    /usr/bin/ss -H -4ltnp "src $address and sport = :$port" | /usr/bin/grep -F "pid=$pid," >/dev/null
+}
+
+active_listener || exit 2
+if ! /usr/bin/iptables --wait 3 -S ufw-before-input >/dev/null 2>&1; then
+    exit 3
+fi
+read -r interface subnet < <(/usr/bin/ip -4 -o addr show up |
+    /usr/bin/awk -v ip="$address" '$3 == "inet" && index($4, ip "/") == 1 {print $2, $4; exit}') || exit 2
+[[ $interface != lo && $interface =~ ^[a-zA-Z0-9_.-]+$ && ${subnet#*/} -ge 8 ]] || exit 2
+readonly interface subnet
+
+rule=()
+next_rule=()
+cleanup() {
+    if (( ${#next_rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${next_rule[@]}" >/dev/null 2>&1 || true
+    fi
+    if (( ${#rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 0' INT TERM HUP
+
+wait_open() {
+    local status
+    if IFS= read -r -t "$1"; then
+        exit 0
+    else
+        status=$?
+    fi
+    (( status > 128 )) || exit 0
+}
+
+wait_open 0.01
+while active_listener; do
+    expiry=$(/usr/bin/date -u -d '+120 seconds' '+%Y-%m-%dT%H:%M:%S')
+    next_rule=(-i "$interface" -s "$subnet" -d "$address" -p tcp --dport "$port"
+               -m time --datestop "$expiry" -m comment --comment "pizarra-lan-$pid-$$" -j ACCEPT)
+    /usr/bin/iptables --wait 3 -I ufw-before-input 1 "${next_rule[@]}" || exit 3
+    if (( ${#rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" || exit 3
+    else
+        printf 'READY\n'
+    fi
+    rule=("${next_rule[@]}")
+    next_rule=()
+    wait_open 60
+done

@@ -1,0 +1,1528 @@
+diff --git a/cmd/doubletake/main.go b/cmd/doubletake/main.go
+index 6e3e56f..142a5a7 100644
+--- a/cmd/doubletake/main.go
++++ b/cmd/doubletake/main.go
+@@ -22,6 +22,8 @@ import (
+ 	"doubletake/internal/version"
+ )
+ 
++var pizarraUI bool
++
+ func parseXID(s string) (uint64, error) {
+ 	s = strings.TrimSpace(s)
+ 	if s == "" {
+@@ -101,12 +103,16 @@ func parseVideoTarget(value string) (videoTarget, error) {
+ }
+ 
+ func main() {
++	os.Exit(run())
++}
++
++func run() int {
+ 	if handled, err := airplay.RunAudioOutputGuard(os.Args[1:]); handled {
+ 		if err != nil {
+ 			log.Printf("[AUDIO] output guard: %v", err)
+ 			os.Exit(1)
+ 		}
+-		return
++		return 0
+ 	}
+ 	showVersion := flag.Bool("version", false, "Show version and exit")
+ 	target := flag.String("target", "", "AirPlay receiver IP address or hostname (skip discovery)")
+@@ -134,10 +140,52 @@ func main() {
+ 	x11WindowID := flag.String("x11-window-id", "", "X11 window id to capture, decimal or 0xhex")
+ 	x11WindowName := flag.String("x11-window-name", "", "X11 window name to capture; prefer -x11-window-id")
+ 	noCursor := flag.Bool("no-cursor", false, "Don't show the mouse cursor in the captured video")
++	pizarraSource := flag.Int("pizarra-source", 0, "Select a fresh Wayland portal source: 0 = default, 1 = monitor, 2 = window")
++	pizarraPipeWire := flag.String("pizarra-pipewire", "", "Reuse Emite's portal stream as node:fd-count (descriptors start at 3)")
++	flag.BoolVar(&pizarraUI, "pizarra-ui", false, "Print line-based Pizarra credential and session events on stdout")
+ 	flag.Parse()
+ 	if *showVersion {
+ 		fmt.Printf("doubletake %s\n", version.String())
+-		return
++		return 0
++	}
++	if *pizarraSource < 0 || *pizarraSource > 2 {
++		log.Fatal("-pizarra-source must be 0, 1, or 2")
++	}
++	if (*pizarraSource != 0 || pizarraUI) && *daemonize {
++		log.Fatal("Pizarra flags require foreground mode")
++	}
++	var portalNode uint32
++	var portalRemotes []*os.File
++	if *pizarraPipeWire != "" {
++		node, count, ok := strings.Cut(*pizarraPipeWire, ":")
++		value, err := strconv.ParseUint(node, 10, 32)
++		if !pizarraUI || *testMode || !ok || err != nil || (count != "1" && count != "2") {
++			log.Fatal("-pizarra-pipewire requires -pizarra-ui and a node with one or two inherited descriptors")
++		}
++		portalNode = uint32(value)
++		for fd := uintptr(3); fd < 3+uintptr(count[0]-'0'); fd++ {
++			remote := os.NewFile(fd, "pipewire-remote")
++			if info, err := remote.Stat(); err != nil || info.Mode()&os.ModeSocket == 0 {
++				log.Fatal("invalid inherited PipeWire remote")
++			}
++			syscall.CloseOnExec(int(fd))
++			portalRemotes = append(portalRemotes, remote)
++		}
++		defer func() {
++			for _, remote := range portalRemotes {
++				if remote != nil {
++					_ = remote.Close()
++				}
++			}
++		}()
++	}
++	if *pizarraSource != 0 && !*testMode {
++		if os.Getenv("WAYLAND_DISPLAY") == "" {
++			log.Fatal("-pizarra-source requires a Wayland session")
++		}
++		if *x11WindowID != "" || *x11WindowName != "" {
++			log.Fatal("-pizarra-source cannot be used with X11 capture")
++		}
+ 	}
+ 	if !airplay.HasInProcessGStreamer() {
+ 		log.Println("warning: build without in-process GStreamer uses gst-launch-1.0 for video; adaptive stream quality is unavailable")
+@@ -196,7 +244,7 @@ func main() {
+ 			ShowCursor:   !*noCursor,
+ 			Code:         credential,
+ 		})
+-		return
++		return 0
+ 	}
+ 
+ 	ctx, cancel := context.WithCancel(context.Background())
+@@ -233,7 +281,7 @@ func main() {
+ 		device, err := selectDevice(ctx)
+ 		if err != nil {
+ 			if errors.Is(err, context.Canceled) {
+-				return
++				return 0
+ 			}
+ 			log.Fatalf("discovery failed: %v", err)
+ 		}
+@@ -255,7 +303,11 @@ func main() {
+ 	client := newClient()
+ 	client.SetPassword(credential)
+ 	if err := client.Connect(ctx); err != nil {
+-		log.Fatalf("connect failed: %v", err)
++		log.Printf("connect failed: %v", err)
++		if errors.Is(err, syscall.ECONNREFUSED) {
++			return 21
++		}
++		return 1
+ 	}
+ 	defer func() { _ = client.Close() }()
+ 
+@@ -485,13 +537,16 @@ func main() {
+ 	// information. Some current receivers omit displays before that session
+ 	// exists; committing the pipeline earlier silently selects the 720p fallback.
+ 	captureCfg := airplay.CaptureConfig{
+-		FPS:           *fps,
+-		Bitrate:       *bitrate,
+-		HWAccel:       *hwaccel,
+-		VideoCodec:    airplay.VideoCodec(*videoCodec),
+-		X11WindowID:   xid,
+-		X11WindowName: *x11WindowName,
+-		ShowCursor:    !*noCursor,
++		FPS:              *fps,
++		Bitrate:          *bitrate,
++		HWAccel:          *hwaccel,
++		VideoCodec:       airplay.VideoCodec(*videoCodec),
++		PortalSourceType: uint32(*pizarraSource),
++		PortalNode:       portalNode,
++		PortalRemotes:    portalRemotes,
++		X11WindowID:      xid,
++		X11WindowName:    *x11WindowName,
++		ShowCursor:       !*noCursor,
+ 	}
+ 	if *testMode {
+ 		if *noAudio {
+@@ -504,6 +559,9 @@ func main() {
+ 		if *testMode {
+ 			return airplay.PrepareTestCapture(ctx, cfg)
+ 		}
++		if cfg.PortalSourceType != 0 || len(cfg.PortalRemotes) != 0 {
++			return airplay.PrepareCapture(ctx, cfg)
++		}
+ 		restoreToken := ""
+ 		if creds := credStore.Lookup(info.DeviceID); creds != nil {
+ 			restoreToken = creds.RestoreToken
+@@ -616,6 +674,9 @@ func main() {
+ 	}
+ 	defer session.Close()
+ 	log.Printf("mirror session ready (data port: %d)", session.DataPort)
++	if pizarraUI {
++		fmt.Println("PIZARRA_STREAMING")
++	}
+ 
+ 	go func() {
+ 		<-ctx.Done()
+@@ -650,11 +711,24 @@ func main() {
+ 		log.Fatalf("attach video stream: %v", err)
+ 	}
+ 	defer videoSink.Close()
+-	if err := session.StreamFrames(ctx, videoSink.AsCapture(), 0*time.Second); err != nil && ctx.Err() == nil {
++	var reportVideoStats func(fps, kbps, width, height int)
++	if pizarraUI {
++		reportVideoStats = func(fps, kbps, width, height int) {
++			fmt.Printf("PIZARRA_STATS %d %d %d %d\n", fps, kbps, width, height)
++			source, encoded := capture.BufferCounts()
++			sent, feedbackOK, feedbackErrors := session.DeliveryCounts()
++			fmt.Printf("PIZARRA_DIAG %d %d %d %d %d\n", source, encoded, sent, feedbackOK, feedbackErrors)
++		}
++	}
++	if err := session.StreamFramesWithStats(ctx, videoSink.AsCapture(), 0, reportVideoStats); err != nil && ctx.Err() == nil {
+ 		log.Printf("streaming error: %v", err)
+-		return
++		if errors.Is(err, airplay.ErrVideoChannelClosed) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
++			return 20
++		}
++		return 1
+ 	}
+ 	log.Println("stream ended")
++	return 0
+ }
+ 
+ // credentialOrPrompt returns a supplied credential or makes one pairing-display
+@@ -704,7 +778,11 @@ func forcePairUsesTransient(info *airplay.ReceiverInfo) bool {
+ }
+ 
+ func readCredential(reader *bufio.Reader, prompt string) string {
+-	fmt.Print(prompt)
++	if pizarraUI {
++		fmt.Println("PIZARRA_PIN")
++	} else {
++		fmt.Print(prompt)
++	}
+ 	// Read the whole line rather than using fmt.Scanln, which stops at the
+ 	// first space and would silently truncate a password containing one.
+ 	line, err := reader.ReadString('\n')
+diff --git a/internal/airplay/audio.go b/internal/airplay/audio.go
+index 99a3273..89656bf 100644
+--- a/internal/airplay/audio.go
++++ b/internal/airplay/audio.go
+@@ -117,6 +117,7 @@ type AudioCapture struct {
+ 	stopShared      func()
+ 	gstCmd          *exec.Cmd
+ 	pcmPipe         io.ReadCloser
++	pcmScratch      []byte
+ 	pcmFrames       audioPCMFrameReader
+ 	cancel          context.CancelFunc
+ 	waitCh          chan struct{}
+@@ -394,7 +395,10 @@ func (ac *AudioCapture) readFramePosition(buf []byte) (int, audioPCMFramePositio
+ 		return ac.encodedFrames.readEncodedFrame(buf)
+ 	}
+ 	_, codecSPF, _, _, _, _ := ac.codec.Info()
+-	pcm := make([]byte, int(codecSPF)*audioBytesPerSampleFrame)
++	if ac.pcmScratch == nil {
++		ac.pcmScratch = make([]byte, int(codecSPF)*audioBytesPerSampleFrame)
++	}
++	pcm := ac.pcmScratch
+ 	position, err := ac.readPCMFramePosition(pcm)
+ 	if err != nil {
+ 		return 0, audioPCMFramePosition{}, err
+diff --git a/internal/airplay/audio_frame.go b/internal/airplay/audio_frame.go
+index de02c7c..e98b095 100644
+--- a/internal/airplay/audio_frame.go
++++ b/internal/airplay/audio_frame.go
+@@ -1,6 +1,7 @@
+ package airplay
+ 
+ import (
++	"bytes"
+ 	"encoding/binary"
+ 	"fmt"
+ 	"io"
+@@ -44,7 +45,7 @@ type rtpL16PCMFrameReader struct {
+ 	reader io.Reader
+ 	now    func() time.Time
+ 	packet []byte
+-	pcm    []byte
++	pcm    bytes.Buffer
+ 
+ 	haveTimeline    bool
+ 	timelinePTS     time.Time
+@@ -90,9 +91,9 @@ func (r *rtpL16PCMFrameReader) ReadPCMFramePosition(dst []byte) (audioPCMFramePo
+ 		return audioPCMFramePosition{}, fmt.Errorf("RTP audio: PCM frame size %d is not whole stereo S16 samples", len(dst))
+ 	}
+ 
+-	for len(r.pcm) < len(dst) {
++	for r.pcm.Len() < len(dst) {
+ 		if err := r.readPacket(); err != nil {
+-			if err == io.EOF && len(r.pcm) != 0 {
++			if err == io.EOF && r.pcm.Len() != 0 {
+ 				return audioPCMFramePosition{}, io.ErrUnexpectedEOF
+ 			}
+ 			return audioPCMFramePosition{}, err
+@@ -103,8 +104,7 @@ func (r *rtpL16PCMFrameReader) ReadPCMFramePosition(dst []byte) (audioPCMFramePo
+ 	// Use the newest packet's RTP/PTS correlation. This retains slow source-clock
+ 	// rate changes instead of extrapolating forever from the first packet.
+ 	pts := r.timelinePTS.Add(audioSamplesDuration(uint64(uint32(sourceRTP - r.timelineRTP))))
+-	copy(dst, r.pcm[:len(dst)])
+-	r.pcm = r.pcm[len(dst):]
++	copy(dst, r.pcm.Next(len(dst)))
+ 	r.consumedSamples += uint64(len(dst) / audioBytesPerSampleFrame)
+ 	return audioPCMFramePosition{PTS: pts, SourceRTP: sourceRTP, HasSourceRTP: true}, nil
+ }
+@@ -140,7 +140,7 @@ func (r *rtpL16PCMFrameReader) readPacket() error {
+ 		if discontinuous {
+ 			r.discontinuities++
+ 			dbg("[AUDIO] capture discontinuity: seq=%d->%d rtp=%d->%d pts-delta=%d samples; dropping %d partial PCM bytes",
+-				r.sequence, header.sequence, expectedRTP, header.timestamp, ptsDeltaSamples, len(r.pcm))
++				r.sequence, header.sequence, expectedRTP, header.timestamp, ptsDeltaSamples, r.pcm.Len())
+ 		}
+ 	}
+ 	if !discontinuous {
+@@ -151,7 +151,7 @@ func (r *rtpL16PCMFrameReader) readPacket() error {
+ 		r.timelinePTS = packetPTS.Add(-audioSamplesDuration(consumedBeforePacket))
+ 	}
+ 	if discontinuous {
+-		r.pcm = r.pcm[:0]
++		r.pcm.Reset()
+ 		r.timelinePTS = packetPTS
+ 		r.timelineRTP = header.timestamp
+ 		r.receivedSamples = 0
+@@ -162,8 +162,9 @@ func (r *rtpL16PCMFrameReader) readPacket() error {
+ 	// RTP L16 is network byte order. Both built-in ALAC and optional FDK-AAC
+ 	// encoders consume the original interleaved S16LE representation.
+ 	for i := 0; i < len(payload); i += audioBytesPerSample {
+-		r.pcm = append(r.pcm, payload[i+1], payload[i])
++		payload[i], payload[i+1] = payload[i+1], payload[i]
+ 	}
++	r.pcm.Write(payload)
+ 	r.receivedSamples += packetSamples
+ 	r.havePacket = true
+ 	r.sequence = header.sequence
+@@ -196,7 +197,7 @@ func (r *rtpL16PCMFrameReader) recordTiming(packetSamples uint64, ptsDeltaSample
+ 	}
+ 	dbg("[AUDIO-CAPTURE] timing packets=%d samples=%d source-age=%v..%v pts-correction=%d..%d samples buffered=%d discontinuities=%d",
+ 		r.reportPackets, r.reportSamples, r.reportMinSourceAge, r.reportMaxSourceAge,
+-		r.reportMinPTSDelta, r.reportMaxPTSDelta, len(r.pcm)/audioBytesPerSampleFrame, r.discontinuities)
++		r.reportMinPTSDelta, r.reportMaxPTSDelta, r.pcm.Len()/audioBytesPerSampleFrame, r.discontinuities)
+ 	r.reportPackets = 0
+ 	r.reportSamples = 0
+ 	r.reportInitialized = false
+diff --git a/internal/airplay/capture.go b/internal/airplay/capture.go
+index 4ce576c..0943008 100644
+--- a/internal/airplay/capture.go
++++ b/internal/airplay/capture.go
+@@ -38,8 +38,11 @@ type CaptureConfig struct {
+ 	MaxWidth  int
+ 	MaxHeight int
+ 
+-	X11WindowID   uint64
+-	X11WindowName string
++	X11WindowID      uint64
++	X11WindowName    string
++	PortalSourceType uint32 // 0 keeps the upstream default, 1 selects a monitor, 2 selects a window
++	PortalNode       uint32
++	PortalRemotes    []*os.File // Inherited connections. Entries are consumed in order.
+ 
+ 	ShowCursor bool // show the mouse cursor in the captured video (Wayland and X11)
+ 
+@@ -138,6 +141,32 @@ type pipeWirePortalSession interface {
+ 	openPipeWireRemote(context.Context) (*os.File, error)
+ }
+ 
++// Emite owns the portal session. This handle only owns the motor's unused connections.
++type inheritedPipeWireRemotes []*os.File
++
++func (remotes inheritedPipeWireRemotes) openPipeWireRemote(ctx context.Context) (*os.File, error) {
++	if err := ctx.Err(); err != nil {
++		return nil, err
++	}
++	for i, remote := range remotes {
++		if remote != nil {
++			remotes[i] = nil
++			return remote, nil
++		}
++	}
++	return nil, fmt.Errorf("no inherited PipeWire connections remain")
++}
++
++func (remotes inheritedPipeWireRemotes) Close() error {
++	for i, remote := range remotes {
++		if remote != nil {
++			_ = remote.Close()
++			remotes[i] = nil
++		}
++	}
++	return nil
++}
++
+ type capturePreparationKind uint8
+ 
+ const (
+@@ -272,7 +301,9 @@ func PrepareCapture(ctx context.Context, cfg CaptureConfig) (*CapturePreparation
+ 		return nil, err
+ 	}
+ 	kind := capturePreparationX11
+-	if (cfg.X11WindowID != 0 || cfg.X11WindowName != "") && os.Getenv("DISPLAY") != "" {
++	if len(cfg.PortalRemotes) != 0 {
++		kind = capturePreparationWayland
++	} else if (cfg.X11WindowID != 0 || cfg.X11WindowName != "") && os.Getenv("DISPLAY") != "" {
+ 		kind = capturePreparationX11
+ 	} else if os.Getenv("WAYLAND_DISPLAY") != "" {
+ 		kind = capturePreparationWayland
+@@ -325,10 +356,21 @@ func PrepareCapture(ctx context.Context, cfg CaptureConfig) (*CapturePreparation
+ 	if err := exec.Command("gst-inspect-1.0", "pipewiresrc").Run(); err != nil {
+ 		return nil, fmt.Errorf("GStreamer 'pipewiresrc' plugin not found; install gst-pipewire")
+ 	}
++	if len(cfg.PortalRemotes) != 0 {
++		remotes := inheritedPipeWireRemotes(cfg.PortalRemotes)
++		fd, err := remotes.openPipeWireRemote(normalizeContext(ctx))
++		if err != nil {
++			return nil, err
++		}
++		preparation.pwNodeID = cfg.PortalNode
++		preparation.pwFd = fd
++		preparation.portal = remotes
++		return preparation, nil
++	}
+ 	if err := probeWaylandDisplay(ctx, os.Getenv("WAYLAND_DISPLAY")); err != nil {
+ 		return nil, err
+ 	}
+-	nodeID, pwFd, portal, restoreToken, err := requestScreencast(ctx, cfg.RestoreToken, cfg.ShowCursor, &preparation.streamSize, func(source SourceInfo) {
++	nodeID, pwFd, portal, restoreToken, err := requestScreencast(ctx, cfg.PortalSourceType, cfg.RestoreToken, cfg.ShowCursor, &preparation.streamSize, func(source SourceInfo) {
+ 		preparation.source = source
+ 		preparation.hasSource = true
+ 		if cfg.OnSource != nil {
+@@ -966,13 +1008,13 @@ var pipeWireSourceHasProvideClock = sync.OnceValue(func() bool {
+ 	return err == nil && bytes.Contains(out, []byte("provide-clock"))
+ })
+ 
+-func pipeWireVideoSourceStage(fd int, nodeID uint32, fps int, alwaysCopy bool) gstStage {
++func pipeWireVideoSourceStage(fd int, nodeID uint32, keepaliveMs int, alwaysCopy bool) gstStage {
+ 	stage := gstStage{
+ 		"pipewiresrc",
+ 		fmt.Sprintf("fd=%d", fd),
+ 		fmt.Sprintf("path=%d", nodeID),
+ 		"do-timestamp=true",
+-		fmt.Sprintf("keepalive-time=%d", frameIntervalMillis(fps)),
++		fmt.Sprintf("keepalive-time=%d", keepaliveMs),
+ 	}
+ 	if pipeWireSourceHasProvideClock() {
+ 		// When pipewiresrc provides the pipeline clock, capture timestamps drift
+@@ -1025,10 +1067,9 @@ func waylandFramePacingStage() gstStage {
+ 
+ // waylandLiveCadenceStages keeps the last owned, scaled frame moving at the
+ // receiver cadence. PipeWire may stop publishing buffers for an undamaged
+-// desktop, and pipewiresrc keepalives are not reliable across all portal and
+-// PipeWire combinations. compositor's live aggregation clock continues after
+-// the source goes idle without retaining a portal-owned buffer.
+-
++// desktop. Disable source keepalives on these paths: pipewiresrc retains the
++// portal buffer and can timestamp its repeat in a different clock domain when
++// the original has no PTS. The live compositor repeats the owned frame instead.
+ func waylandLiveCadenceStages(format string, width, height, fps int) []gstStage {
+ 	caps := fmt.Sprintf("video/x-raw,format=%s,pixel-aspect-ratio=1/1,framerate=%d/1", format, fps)
+ 	if width > 1 && height > 1 {
+@@ -1129,7 +1170,7 @@ func appendGstVideoEncoding(args []string, encoder encoderResult, timestampedOut
+ // keeps conversion, scaling, and encoding in VA memory. PipeWire keepalives
+ // supply idle frames; videorate limits them to the requested output rate.
+ func buildVAWaylandVideoPipeline(fd int, nodeID uint32, fps int, encoder encoderResult, maxWidth, maxHeight int, timestampedOutput bool) []string {
+-	source := pipeWireVideoSourceStage(fd, nodeID, fps, false)
++	source := pipeWireVideoSourceStage(fd, nodeID, frameIntervalMillis(fps), false)
+ 	args := append([]string{"--quiet"}, source...)
+ 	// Desktop pixels are square. Without this constraint, the VA transform can
+ 	// negotiate the minimum of its PAR range and fail to calculate borders.
+@@ -1217,7 +1258,7 @@ func systemMemoryStagingFormat(target string) string {
+ // deliberately different raw layouts make the second videoconvert allocate a
+ // fresh buffer even when the portal already supplies the encoder's format.
+ func buildSystemWaylandVideoPipeline(fd int, nodeID uint32, fps int, encoder encoderResult, maxWidth, maxHeight int, timestampedOutput bool) []string {
+-	args := append([]string{"--quiet"}, pipeWireVideoSourceStage(fd, nodeID, fps, false)...)
++	args := append([]string{"--quiet"}, pipeWireVideoSourceStage(fd, nodeID, 0, false)...)
+ 	// Desktop pixels are square. PipeWire otherwise exposes a broad PAR range,
+ 	// whose minimum makes videoscale calculate incorrect borders for tall regions.
+ 	args = appendGstStage(args, gstStage{"video/x-raw(ANY),pixel-aspect-ratio=1/1"})
+@@ -1250,7 +1291,7 @@ func buildSystemWaylandVideoPipeline(fd int, nodeID uint32, fps int, encoder enc
+ // padding as zero NV12 (green), even when add-borders requests black. Keeping
+ // native geometry until videoscale also avoids trusting portal logical sizes.
+ func buildVAPostprocPlainRawWaylandVideoPipeline(fd int, nodeID uint32, fps int, encoder encoderResult, maxWidth, maxHeight int, timestampedOutput bool) []string {
+-	args := append([]string{"--quiet"}, pipeWireVideoSourceStage(fd, nodeID, fps, false)...)
++	args := append([]string{"--quiet"}, pipeWireVideoSourceStage(fd, nodeID, 0, false)...)
+ 	args = appendGstStage(args, gstStage{"video/x-raw(ANY),pixel-aspect-ratio=1/1"})
+ 	args = appendGstStage(args, gstStage{"vapostproc", "disable-passthrough=true", "add-borders=false", "video-direction=auto"})
+ 	postprocFormat, ok := vaPostprocSystemFormat(encoder.rawFormat)
+@@ -2654,7 +2695,7 @@ func normalizeContext(ctx context.Context) context.Context {
+ // permission and returns a PipeWire node ID, an fd for the portal's PipeWire remote,
+ // the retained portal session (which must stay open for capture and retries), and a
+ // fresh restore token when the portal grants persistence.
+-func requestScreencast(ctx context.Context, restoreToken string, showCursor bool, dimensions *[2]int, onSource func(SourceInfo)) (uint32, *os.File, pipeWirePortalSession, string, error) {
++func requestScreencast(ctx context.Context, requestedType uint32, restoreToken string, showCursor bool, dimensions *[2]int, onSource func(SourceInfo)) (uint32, *os.File, pipeWirePortalSession, string, error) {
+ 	ctx = normalizeContext(ctx)
+ 	conn, err := dbus.ConnectSessionBus()
+ 	if err != nil {
+@@ -2734,13 +2775,17 @@ func requestScreencast(ctx context.Context, restoreToken string, showCursor bool
+ 	if err != nil {
+ 		return 0, nil, nil, "", err
+ 	}
++	sourceType := requestedType
++	if sourceType == 0 {
++		sourceType = 1 // Upstream monitor default.
++	}
+ 	selectOpts := map[string]dbus.Variant{
+ 		"handle_token": dbus.MakeVariant(selectToken),
+-		"types":        dbus.MakeVariant(uint32(1)), // MONITOR=1, WINDOW=2
++		"types":        dbus.MakeVariant(sourceType),
+ 		"multiple":     dbus.MakeVariant(false),
+ 		"cursor_mode":  dbus.MakeVariant(cursorMode),
+ 	}
+-	if portalVersion >= 4 {
++	if requestedType == 0 && portalVersion >= 4 {
+ 		selectOpts["persist_mode"] = dbus.MakeVariant(uint32(2))
+ 		if restoreToken != "" {
+ 			selectOpts["restore_token"] = dbus.MakeVariant(restoreToken)
+@@ -2797,7 +2842,7 @@ func requestScreencast(ctx context.Context, restoreToken string, showCursor bool
+ 	}
+ 
+ 	newRestoreToken := ""
+-	if variant, ok := startResult["restore_token"]; ok {
++	if variant, ok := startResult["restore_token"]; requestedType == 0 && ok {
+ 		value, ok := variant.Value().(string)
+ 		if !ok {
+ 			return 0, nil, nil, "", fmt.Errorf("unexpected restore token type: %T", variant.Value())
+@@ -2854,8 +2899,12 @@ func requestScreencast(ctx context.Context, restoreToken string, showCursor bool
+ 			dbg("[CAPTURE] portal stream properties did not contain a usable size: %#v", streamProperties)
+ 		}
+ 	}
++	source, hasSource := portalStreamSource(streamProperties)
++	if requestedType != 0 && source.Type != 0 && source.Type != requestedType {
++		return 0, nil, nil, "", fmt.Errorf("portal returned source type %d, requested %d", source.Type, requestedType)
++	}
+ 	if onSource != nil {
+-		if source, ok := portalStreamSource(streamProperties); ok {
++		if hasSource {
+ 			dbg("[CAPTURE] portal stream source: type=%d size=%dx%d position=%d,%d has_position=%t",
+ 				source.Type, source.Width, source.Height, source.X, source.Y, source.HasPosition)
+ 			onSource(source)
+diff --git a/internal/airplay/capture_pipeline.go b/internal/airplay/capture_pipeline.go
+index 09940c7..701e46f 100644
+--- a/internal/airplay/capture_pipeline.go
++++ b/internal/airplay/capture_pipeline.go
+@@ -60,3 +60,13 @@ func launchGStreamerPipeline(ctx context.Context, args []string, encoder encoder
+ 		cmd: cmd, stdout: stdout, waitResult: waitResult, stderr: stderrTail,
+ 	}, nil
+ }
++
++// BufferCounts samples source deliveries before any cadence stage and encoded
++// buffers at the encoder output. An unavailable measurement is -1. Identical
++// source buffers may represent a stationary screen.
++func (sc *ScreenCapture) BufferCounts() (source, encoded int64) {
++	if counter, ok := sc.runtime.(interface{ bufferCounts() (int64, int64) }); ok {
++		return counter.bufferCounts()
++	}
++	return -1, -1
++}
+diff --git a/internal/airplay/capture_pipeline_linked.go b/internal/airplay/capture_pipeline_linked.go
+index 9160290..4095813 100644
+--- a/internal/airplay/capture_pipeline_linked.go
++++ b/internal/airplay/capture_pipeline_linked.go
+@@ -8,6 +8,9 @@ package airplay
+ #include <gst/app/gstappsink.h>
+ #include <gst/video/video-event.h>
+ #include <stdlib.h>
++#include <stdatomic.h>
++#include <stdint.h>
++#include "pizarra_card.h"
+ 
+ #if !GST_CHECK_VERSION(1, 16, 0)
+ #error "doubletake requires GStreamer 1.16 or newer"
+@@ -15,6 +18,9 @@ package airplay
+ 
+ typedef struct {
+ 	GstElement *pipeline;
++	DTCard card;
++	_Atomic int64_t source_buffers;
++	_Atomic int64_t encoded_buffers;
+ 	GstElement *encoder;
+ 	GstElement *rate;
+ 	GstAppSink *sink;
+@@ -55,7 +61,32 @@ static char *dt_bus_error(DTGstPipeline *p) {
+ 	return result;
+ }
+ 
+-static DTGstPipeline *dt_gst_pipeline_new(char **argv, char **error_out) {
++// Buffer metadata suffices. Never map a video buffer in a diagnostic probe.
++static GstPadProbeReturn dt_count_buffers(GstPad *pad, GstPadProbeInfo *info, gpointer user_data) {
++	_Atomic int64_t *count = user_data;
++	GstBufferList *list = (GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER_LIST)
++		? GST_PAD_PROBE_INFO_BUFFER_LIST(info) : NULL;
++	atomic_fetch_add_explicit(count, list ? gst_buffer_list_length(list) : 1, memory_order_relaxed);
++	return GST_PAD_PROBE_OK;
++}
++
++static void dt_monitor_output(GstElement *element, _Atomic int64_t *count) {
++	GstPad *pad = element ? gst_element_get_static_pad(element, "src") : NULL;
++	atomic_init(count, -1);
++	if (pad) {
++		if (gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_BUFFER_LIST,
++		                      dt_count_buffers, count, NULL))
++			atomic_store_explicit(count, 0, memory_order_relaxed);
++		gst_object_unref(pad);
++	}
++}
++
++static void dt_buffer_counts(DTGstPipeline *p, int64_t *source, int64_t *encoded) {
++	*source = atomic_load_explicit(&p->source_buffers, memory_order_relaxed);
++	*encoded = atomic_load_explicit(&p->encoded_buffers, memory_order_relaxed);
++}
++
++static DTGstPipeline *dt_gst_pipeline_new(char **argv, int start_with_card, char **error_out) {
+ 	GError *error = NULL;
+ 	if (!gst_init_check(NULL, NULL, &error)) {
+ 		dt_set_gerror(error_out, "initialize GStreamer", error);
+@@ -101,18 +132,24 @@ static DTGstPipeline *dt_gst_pipeline_new(char **argv, char **error_out) {
+ 		g_free(result);
+ 		return NULL;
+ 	}
++	GstElement *source = gst_bin_get_by_name(GST_BIN(pipeline), "doubletake-measured-source");
++	dt_monitor_output(source, &result->source_buffers);
++	if (source != NULL) gst_object_unref(source);
++	dt_monitor_output(result->encoder, &result->encoded_buffers);
+ 	result->sink = GST_APP_SINK(sink);
+ 	result->bus = gst_element_get_bus(pipeline);
+ 	gst_app_sink_set_emit_signals(result->sink, FALSE);
+ 	gst_app_sink_set_drop(result->sink, FALSE);
+ 	gst_app_sink_set_max_buffers(result->sink, 8);
+ 
++	dt_card_init(&result->card, pipeline, start_with_card);
+ 	GstStateChangeReturn state = gst_element_set_state(pipeline, GST_STATE_PLAYING);
+ 	if (state == GST_STATE_CHANGE_FAILURE) {
+ 		char *bus_error = dt_bus_error(result);
+ 		dt_set_error(error_out, bus_error != NULL ? bus_error : "put GStreamer pipeline in PLAYING state");
+ 		g_free(bus_error);
+ 		gst_element_set_state(pipeline, GST_STATE_NULL);
++		dt_card_clear(&result->card);
+ 		gst_object_unref(result->bus);
+ 		gst_object_unref(result->sink);
+ 		gst_object_unref(result->rate);
+@@ -284,6 +321,7 @@ static void dt_gst_pipeline_free(DTGstPipeline *p) {
+ 	if (p == NULL) return;
+ 	dt_gst_pipeline_stop(p);
+ 	dt_gst_pipeline_release_sample(p);
++	dt_card_clear(&p->card);
+ 	if (p->bus != NULL) gst_object_unref(p->bus);
+ 	if (p->sink != NULL) gst_object_unref(p->sink);
+ 	if (p->rate != NULL) gst_object_unref(p->rate);
+@@ -301,12 +339,21 @@ import "C"
+ import (
+ 	"context"
+ 	"fmt"
++	"image"
++	"image/draw"
++	"image/png"
+ 	"io"
+ 	"os"
++	"path/filepath"
++	"slices"
+ 	"strconv"
++	"strings"
+ 	"sync"
+ 	"syscall"
++	"time"
+ 	"unsafe"
++
++	"golang.org/x/sys/unix"
+ )
+ 
+ const (
+@@ -344,6 +391,11 @@ func linkedPipelineArguments(args []string, encoderName string) ([]string, error
+ 			break
+ 		}
+ 		result = append(result, arg)
++		// PipeWire's native keepalive can repeat its own buffers. Its output
++		// cannot distinguish new deliveries when that feature is enabled.
++		if arg == "ximagesrc" || arg == "videotestsrc" || (arg == "pipewiresrc" && slices.Contains(args, "keepalive-time=0")) {
++			result = append(result, "name=doubletake-measured-source")
++		}
+ 		if arg == encoderName {
+ 			result = append(result, "name="+linkedEncoderName)
+ 			namedEncoder = true
+@@ -383,6 +435,25 @@ func newLinkedGStreamerPipeline(ctx context.Context, args []string, encoder enco
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	cardFile := os.Getenv("EMITE_CARD_FILE")
++	var initialCard C.int
++	if filepath.IsAbs(cardFile) {
++		// The always-live card source stays empty until requested. Inserting a
++		// selector keeps the normal capture in its original memory and format.
++		rate := slices.Index(linkedArgs, "name="+runtimeFrameRateElementName) - 1
++		if rate < 0 || linkedArgs[rate] != "videorate" {
++			return nil, fmt.Errorf("cannot locate AirPlay frame-rate control for card")
++		}
++		linkedArgs = slices.Insert(linkedArgs, rate, "input-selector", "name=emite-selector", "sync-streams=false", "!")
++		linkedArgs = append(linkedArgs, "appsrc", "name=emite-card", "is-live=true", "format=time", "do-timestamp=true", "!")
++		if slices.ContainsFunc(args, func(s string) bool { return strings.HasPrefix(s, "video/x-raw(memory:VAMemory)") }) {
++			linkedArgs = append(linkedArgs, "vapostproc", "!", "capsfilter", "name=emite-va-caps", "!")
++		}
++		linkedArgs = append(linkedArgs, "emite-selector.sink_1")
++		if _, err := os.Stat(cardFile); err == nil {
++			initialCard = 1
++		}
++	}
+ 	if len(extraFiles) > 1 {
+ 		return nil, fmt.Errorf("linked GStreamer supports at most one inherited PipeWire descriptor")
+ 	}
+@@ -406,7 +477,7 @@ func newLinkedGStreamerPipeline(ctx context.Context, args []string, encoder enco
+ 		}
+ 	}()
+ 	var message *C.char
+-	handle := C.dt_gst_pipeline_new((**C.char)(unsafe.Pointer(&cArgs[0])), &message)
++	handle := C.dt_gst_pipeline_new((**C.char)(unsafe.Pointer(&cArgs[0])), initialCard, &message)
+ 	if handle == nil {
+ 		if err := cError(message); err != nil {
+ 			return nil, err
+@@ -420,6 +491,9 @@ func newLinkedGStreamerPipeline(ctx context.Context, args []string, encoder enco
+ 		wait: make(chan error, 1), done: make(chan struct{}), encoder: encoder.name,
+ 	}
+ 	go pipeline.run()
++	if filepath.IsAbs(cardFile) {
++		go pipeline.watchCard(ctx, cardFile, initialCard != 0)
++	}
+ 	go func() {
+ 		select {
+ 		case <-ctx.Done():
+@@ -485,6 +559,21 @@ func (p *linkedGStreamerPipeline) withHandle(action func(*C.DTGstPipeline, **C.c
+ 	return nil
+ }
+ 
++func (p *linkedGStreamerPipeline) bufferCounts() (int64, int64) {
++	// Shutdown or a runtime adjustment may be waiting inside GStreamer.
++	// Keep reporting transport progress through that interval.
++	if !p.mu.TryLock() {
++		return -1, -1
++	}
++	defer p.mu.Unlock()
++	if p.handle == nil {
++		return -1, -1
++	}
++	var source, encoded C.int64_t
++	C.dt_buffer_counts(p.handle, &source, &encoded)
++	return int64(source), int64(encoded)
++}
++
+ func (p *linkedGStreamerPipeline) setBitrateKbps(bitrate int) error {
+ 	value, v4l2, err := linkedEncoderBitrateValue(p.encoder, bitrate)
+ 	if err != nil {
+@@ -554,3 +643,183 @@ func launchLinkedGStreamerPipeline(ctx context.Context, args []string, encoder e
+ 		stdout: pipeline.reader, waitResult: pipeline.wait, runtime: pipeline,
+ 	}, true, nil
+ }
++
++// Watch the private directory because Emite replaces its PNG by rename. One
++// pending notification suffices: the consumer always reads the current state.
++func cardDirectoryChanges(path string) (*os.File, <-chan struct{}) {
++	fd, err := unix.InotifyInit1(unix.IN_NONBLOCK | unix.IN_CLOEXEC)
++	if err != nil {
++		return nil, nil
++	}
++	_, err = unix.InotifyAddWatch(fd, filepath.Dir(path), unix.IN_ONLYDIR|unix.IN_CREATE|
++		unix.IN_CLOSE_WRITE|unix.IN_ATTRIB|unix.IN_DELETE|unix.IN_MOVED_FROM|
++		unix.IN_MOVED_TO|unix.IN_MOVE_SELF|unix.IN_DELETE_SELF)
++	if err != nil {
++		unix.Close(fd)
++		return nil, nil
++	}
++	file := os.NewFile(uintptr(fd), "Emite card directory")
++	changed := make(chan struct{}, 1)
++	go func() {
++		defer close(changed)
++		var buf [4096]byte
++		for {
++			n, err := file.Read(buf[:])
++			if err != nil {
++				return
++			}
++			for pos := 0; pos+unix.SizeofInotifyEvent <= n; {
++				event := (*unix.InotifyEvent)(unsafe.Pointer(&buf[pos]))
++				if event.Mask&(unix.IN_IGNORED|unix.IN_DELETE_SELF|unix.IN_MOVE_SELF|unix.IN_UNMOUNT) != 0 {
++					return
++				}
++				pos += unix.SizeofInotifyEvent + int(event.Len)
++			}
++			select {
++			case changed <- struct{}{}:
++			default:
++			}
++		}
++	}()
++	return file, changed
++}
++
++// Files are replaced by rename inside a private per-session directory. A new
++// inode reloads a changed card even when its length and timestamp are equal.
++func (p *linkedGStreamerPipeline) watchCard(ctx context.Context, path string, visible bool) {
++	watch, changes := cardDirectoryChanges(path)
++	if watch != nil {
++		defer watch.Close()
++	}
++	// Poll only if notifications fail or the capture is still negotiating caps.
++	const retryDelay = 80 * time.Millisecond
++	retry := time.NewTimer(retryDelay)
++	defer retry.Stop()
++	var last os.FileInfo
++	var frames *time.Ticker
++	var tick <-chan time.Time
++	stopFrames := func() {
++		if frames != nil {
++			frames.Stop()
++			frames = nil
++			tick = nil
++		}
++	}
++	defer stopFrames()
++	update := func() {
++		retryNeeded := false
++		defer func() {
++			if changes == nil || retryNeeded {
++				retry.Reset(retryDelay)
++			} else {
++				retry.Stop()
++			}
++		}()
++		info, err := os.Stat(path)
++		if os.IsNotExist(err) {
++			if visible {
++				p.mu.Lock()
++				if p.handle != nil {
++					C.dt_card_hide(&p.handle.card)
++				}
++				p.mu.Unlock()
++				stopFrames()
++				visible = false
++			}
++			last = nil
++			return
++		}
++		if err != nil {
++			retryNeeded = true
++			return
++		}
++		if last != nil && os.SameFile(last, info) && last.ModTime() == info.ModTime() && last.Size() == info.Size() {
++			return
++		}
++		// A preloaded card may arrive before the first portal buffer. Delay PNG
++		// decoding until caps arrive so negotiation retries need no image memory.
++		p.mu.Lock()
++		ready := p.handle != nil && C.gst_pad_has_current_caps(p.handle.card.capture_pad) != 0
++		p.mu.Unlock()
++		if !ready {
++			retryNeeded = true
++			return
++		}
++		img, err := readPizarraCard(path)
++		if err != nil {
++			last = info
++			dbg("[CAPTURE] invalid Emite card: %v", err)
++			return
++		}
++		p.mu.Lock()
++		defer p.mu.Unlock()
++		if p.handle == nil {
++			return
++		}
++		interval := time.Duration(C.dt_card_load(&p.handle.card, (*C.guint8)(&img.Pix[0]), C.int(img.Rect.Dx()), C.int(img.Rect.Dy()), C.int(img.Stride)))
++		if interval == 0 {
++			retryNeeded = true
++			return
++		} // Retry when the source has negotiated.
++		last = info
++		if interval < 0 {
++			dbg("[CAPTURE] could not convert Emite card")
++			return
++		}
++		stopFrames()
++		frames = time.NewTicker(interval)
++		tick = frames.C
++		visible = true
++		C.dt_card_tick(&p.handle.card)
++	}
++	update()
++	for {
++		select {
++		case <-ctx.Done():
++			return
++		case <-p.done:
++			return
++		case _, ok := <-changes:
++			if !ok {
++				changes = nil
++			}
++			update()
++		case <-retry.C:
++			update()
++		case <-tick:
++			p.mu.Lock()
++			if p.handle != nil {
++				C.dt_card_tick(&p.handle.card)
++			}
++			p.mu.Unlock()
++		}
++	}
++}
++
++func readPizarraCard(path string) (*image.RGBA, error) {
++	f, err := os.Open(path)
++	if err != nil {
++		return nil, err
++	}
++	defer f.Close()
++	cfg, err := png.DecodeConfig(f)
++	if err != nil {
++		return nil, err
++	}
++	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 4096 || cfg.Height > 4096 {
++		return nil, fmt.Errorf("card dimensions out of range")
++	}
++	if _, err = f.Seek(0, io.SeekStart); err != nil {
++		return nil, err
++	}
++	img, err := png.Decode(f)
++	if err != nil {
++		return nil, err
++	}
++	if rgba, ok := img.(*image.RGBA); ok {
++		return rgba, nil
++	}
++	rgba := image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height))
++	draw.Draw(rgba, rgba.Bounds(), img, img.Bounds().Min, draw.Src)
++	return rgba, nil
++}
+diff --git a/internal/airplay/capture_pipeline_linked_test.go b/internal/airplay/capture_pipeline_linked_test.go
+index c87a6ad..6714e65 100644
+--- a/internal/airplay/capture_pipeline_linked_test.go
++++ b/internal/airplay/capture_pipeline_linked_test.go
+@@ -4,6 +4,8 @@ package airplay
+ 
+ import (
+ 	"context"
++	"io"
++	"slices"
+ 	"strings"
+ 	"testing"
+ 	"time"
+@@ -109,3 +111,54 @@ func TestLinkedTestCaptureChangesBitrateAndRequestsKeyFrame(t *testing.T) {
+ 	}
+ 	t.Fatal("encoder did not produce an IDR after force-key-unit request")
+ }
++
++// A single synthetic source buffer repeated downstream must stay distinguishable
++// from fresh source deliveries while the encoder continues to produce buffers.
++func TestLinkedCaptureDiagnosticsBeforeRepetition(t *testing.T) {
++	for _, element := range []string{"videotestsrc", "imagefreeze", "x264enc"} {
++		if !hasGstElement(element) {
++			t.Skipf("missing %s", element)
++		}
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
++	defer cancel()
++	args := []string{
++		"videotestsrc", "num-buffers=1", "!", "imagefreeze", "is-live=true", "!",
++		"video/x-raw,width=64,height=48,framerate=10/1", "!",
++		"videorate", "name=doubletake-rate", "!", "x264enc", "tune=zerolatency", "!", "fdsink", "fd=1",
++	}
++	p, err := newLinkedGStreamerPipeline(ctx, args, encoderResult{name: "x264enc"}, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	go io.Copy(io.Discard, p.reader)
++	defer func() { p.stop(); p.reader.Close(); <-p.done }()
++	for ctx.Err() == nil {
++		source, encoded := p.bufferCounts()
++		if encoded >= 5 {
++			if source != 1 {
++				t.Fatalf("source=%d encoded=%d, expected one source buffer", source, encoded)
++			}
++			t.Logf("source=%d encoded=%d", source, encoded)
++			return
++		}
++		time.Sleep(25 * time.Millisecond)
++	}
++	t.Fatal("repeated frame did not reach encoder")
++}
++
++func TestLinkedDiagnosticsExcludesPipeWireKeepalives(t *testing.T) {
++	for _, keepalive := range []string{"keepalive-time=0", "keepalive-time=33"} {
++		args, err := linkedPipelineArguments([]string{"pipewiresrc", keepalive, "!", "x264enc", "!", "fdsink"}, "x264enc")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if slices.Contains(args, "name=doubletake-measured-source") != (keepalive == "keepalive-time=0") {
++			t.Fatal(args)
++		}
++	}
++	source, encoded := (&ScreenCapture{}).BufferCounts()
++	if source != -1 || encoded != -1 {
++		t.Fatalf("unmeasured pipeline reported %d %d", source, encoded)
++	}
++}
+diff --git a/internal/airplay/capture_test.go b/internal/airplay/capture_test.go
+index 2cfb895..354f5ac 100644
+--- a/internal/airplay/capture_test.go
++++ b/internal/airplay/capture_test.go
+@@ -428,7 +428,7 @@ func stubPipeWireProvideClock(t *testing.T, supported bool) {
+ func TestPipeWireVideoSourceClockPolicy(t *testing.T) {
+ 	for _, supported := range []bool{true, false} {
+ 		stubPipeWireProvideClock(t, supported)
+-		got := strings.Join(pipeWireVideoSourceStage(3, 42, 30, false), " ")
++		got := strings.Join(pipeWireVideoSourceStage(3, 42, 34, false), " ")
+ 		if has := strings.Contains(got, "provide-clock=false"); has != supported {
+ 			t.Errorf("provide-clock supported=%v: stage = %s", supported, got)
+ 		}
+@@ -454,7 +454,7 @@ func TestPipeWireVideoSourceBufferPoolPolicy(t *testing.T) {
+ 		{name: "retaining system path", alwaysCopy: true, want: append(append(gstStage(nil), base...), "always-copy=true")},
+ 	} {
+ 		t.Run(test.name, func(t *testing.T) {
+-			got := pipeWireVideoSourceStage(3, 42, 30, test.alwaysCopy)
++			got := pipeWireVideoSourceStage(3, 42, 34, test.alwaysCopy)
+ 			if !reflect.DeepEqual(got, test.want) {
+ 				t.Fatalf("PipeWire source stage = %v, want %v", got, test.want)
+ 			}
+@@ -1096,7 +1096,7 @@ func TestSystemWaylandPipelineDetachesBeforeRetention(t *testing.T) {
+ 		}
+ 	}
+ 	wantOrder := []string{
+-		"pipewiresrc", "fd=3", "path=42", "do-timestamp=true", "keepalive-time=34", "provide-clock=false",
++		"pipewiresrc", "fd=3", "path=42", "do-timestamp=true", "keepalive-time=0", "provide-clock=false",
+ 		"!", "video/x-raw(ANY),pixel-aspect-ratio=1/1",
+ 		"!", "videoconvert", "!", "video/x-raw,format=NV12",
+ 		"!", "videoflip", "video-direction=auto",
+@@ -1124,7 +1124,7 @@ func TestVAPostprocPlainRawWaylandPipelineScalesBeforeRetention(t *testing.T) {
+ 		}
+ 	}
+ 	wantOrder := []string{
+-		"pipewiresrc", "fd=3", "path=42", "do-timestamp=true", "keepalive-time=34", "provide-clock=false",
++		"pipewiresrc", "fd=3", "path=42", "do-timestamp=true", "keepalive-time=0", "provide-clock=false",
+ 		"!", "video/x-raw(ANY),pixel-aspect-ratio=1/1",
+ 		"!", "vapostproc", "disable-passthrough=true", "add-borders=false", "video-direction=auto",
+ 		"!", "video/x-raw,format=P010_10LE",
+@@ -1284,41 +1284,53 @@ func TestWaylandPipelineIgnoresPortalCoordinateSize(t *testing.T) {
+ 	if strings.Count(joined, "width=1920,height=1080") != 2 {
+ 		t.Fatalf("pipeline must fit and pin the live output to the receiver canvas: %s", joined)
+ 	}
+-	if !strings.Contains(joined, "compositor force-live=true") || !strings.Contains(joined, "keepalive-time=34") {
++	if !strings.Contains(joined, "compositor force-live=true") || !strings.Contains(joined, "keepalive-time=0") {
+ 		t.Fatalf("idle cadence must retain the copied receiver-sized frame: %s", joined)
+ 	}
+ }
+ 
+-func TestWaylandLiveCadenceContinuesAfterSourceStops(t *testing.T) {
++func TestWaylandLiveCadenceRepeatsAndReplacesSparseFrames(t *testing.T) {
+ 	if _, err := exec.LookPath("gst-launch-1.0"); err != nil {
+ 		t.Skip("gst-launch-1.0 is unavailable")
+ 	}
+-	for _, element := range []string{"videotestsrc", "identity", "compositor", "fakesink"} {
++	for _, element := range []string{"videotestsrc", "compositor", "identity", "fdsink"} {
+ 		if !hasGstElement(element) {
+ 			t.Skipf("GStreamer element %s is unavailable", element)
+ 		}
+ 	}
+ 
+-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
++	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+ 	defer cancel()
+-	args := []string{
+-		"-v", "videotestsrc", "is-live=true", "num-buffers=1",
+-		"!", "identity", "sleep-time=500000",
+-		"!", "video/x-raw,format=I420,width=640,height=360,framerate=30/1",
+-	}
+-	for _, stage := range waylandLiveCadenceStages("I420", 320, 240, 30) {
++	// At 2 fps the source changes from black to white every half second.
++	// The 30 fps output should hold each image and then display its successor.
++	args := []string{"--quiet", "videotestsrc", "pattern=blink", "is-live=true",
++		"!", "video/x-raw,format=I420,width=64,height=64,framerate=2/1"}
++	for _, stage := range waylandLiveCadenceStages("I420", 64, 64, 30) {
+ 		args = appendGstStage(args, stage)
+ 	}
+-	// Receiving ten buffers proves that the live stage generated nine more
+-	// frames after the finite source stopped publishing.
+-	args = appendGstStage(args, gstStage{"fakesink", "sync=false", "num-buffers=10"})
+-	output, err := exec.CommandContext(ctx, "gst-launch-1.0", args...).CombinedOutput()
++	args = appendGstStage(args, gstStage{"identity", "eos-after=75"})
++	args = appendGstStage(args, gstStage{"fdsink", "fd=1", "sync=false"})
++	output, err := exec.CommandContext(ctx, "gst-launch-1.0", args...).Output()
+ 	if err != nil {
+-		t.Fatalf("live cadence pipeline failed: %v\n%s", err, output)
++		t.Fatal(err)
+ 	}
+-	wantCaps := "GstCompositor:compositor0.GstAggregatorPad:src: caps = video/x-raw, format=(string)I420, width=(int)320, height=(int)240"
+-	if !bytes.Contains(output, []byte(wantCaps)) {
+-		t.Fatalf("live compositor did not negotiate its pinned output canvas:\n%s", output)
++	const frameSize = 64 * 64 * 3 / 2
++	if len(output)%frameSize != 0 || len(output)/frameSize < 70 {
++		t.Fatalf("expected at least 70 complete I420 frames, got %d bytes", len(output))
++	}
++	var changes, repeats int
++	previous := output[0] > 128
++	for offset := frameSize; offset < len(output); offset += frameSize {
++		white := output[offset] > 128
++		if white == previous {
++			repeats++
++		} else {
++			changes++
++		}
++		previous = white
++	}
++	if changes < 3 || repeats < 50 {
++		t.Fatalf("sparse capture produced %d image changes and %d repeats", changes, repeats)
+ 	}
+ }
+ 
+@@ -1727,9 +1739,13 @@ func TestWaylandPlansUsePortableOutputRateControl(t *testing.T) {
+ 			if strings.Contains(pipeline, "max-framerate") {
+ 				t.Fatalf("pipeline used a source caps field rejected by some portals: %s", pipeline)
+ 			}
+-			if !strings.Contains(pipeline, fmt.Sprintf("keepalive-time=%d", frameIntervalMillis(fps))) ||
++			keepaliveMs := 0
++			if mode == waylandPipelineVAMemory {
++				keepaliveMs = frameIntervalMillis(fps)
++			}
++			if !strings.Contains(pipeline, fmt.Sprintf("keepalive-time=%d ", keepaliveMs)) ||
+ 				!strings.Contains(pipeline, fmt.Sprintf("framerate=%d/1", fps)) {
+-				t.Fatalf("pipeline must retain source keepalives and paced output: %s", pipeline)
++				t.Fatalf("unexpected source keepalive or output cadence: %s", pipeline)
+ 			}
+ 		}
+ 	}
+diff --git a/internal/airplay/mirror.go b/internal/airplay/mirror.go
+index cb073dd..e756b14 100644
+--- a/internal/airplay/mirror.go
++++ b/internal/airplay/mirror.go
+@@ -18,6 +18,7 @@ import (
+ 	"strconv"
+ 	"strings"
+ 	"sync"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"golang.org/x/crypto/chacha20poly1305"
+@@ -393,24 +394,27 @@ func addTimestampDuration(timestamp uint64, delta time.Duration) (uint64, bool)
+ 
+ // MirrorSession manages an active screen mirroring session.
+ type MirrorSession struct {
+-	client      *AirPlayClient
+-	dataConn    net.Conn
+-	dataMu      sync.Mutex // protects writes to dataConn
+-	eventConn   net.Conn
+-	timingConn  net.PacketConn
+-	cancel      context.CancelFunc
+-	closeOnce   sync.Once
+-	workers     sync.WaitGroup
+-	closeErr    error
+-	streamDone  chan struct{}
+-	streamOnce  sync.Once
+-	streamErrMu sync.Mutex
+-	streamErr   error
+-	DataPort    int
+-	videoWidth  int
+-	videoHeight int
+-	videoCodec  VideoCodec
+-	sessionURI  string // RTSP session URI for TEARDOWN
++	sentFrames     atomic.Uint64
++	feedbackOK     atomic.Uint64
++	feedbackErrors atomic.Uint64
++	client         *AirPlayClient
++	dataConn       net.Conn
++	dataMu         sync.Mutex // protects writes to dataConn
++	eventConn      net.Conn
++	timingConn     net.PacketConn
++	cancel         context.CancelFunc
++	closeOnce      sync.Once
++	workers        sync.WaitGroup
++	closeErr       error
++	streamDone     chan struct{}
++	streamOnce     sync.Once
++	streamErrMu    sync.Mutex
++	streamErr      error
++	DataPort       int
++	videoWidth     int
++	videoHeight    int
++	videoCodec     VideoCodec
++	sessionURI     string // RTSP session URI for TEARDOWN
+ 
+ 	streamCipher       func([]byte) []byte // AES-CTR encryption
+ 	chachaCipher       cipher.AEAD         // ChaCha20-Poly1305 AEAD (nil = use AES-CTR)
+@@ -1631,13 +1635,16 @@ func addFairPlayRootFields(request map[string]interface{}, ekey, eiv []byte, inc
+ 	return true
+ }
+ 
++// ErrVideoChannelClosed identifies a disconnect of the receiver's video socket.
++var ErrVideoChannelClosed = errors.New("video data channel closed")
++
+ func (s *MirrorSession) monitorDataConnection(conn net.Conn) {
+ 	buf := make([]byte, 4096)
+ 	for {
+ 		n, err := conn.Read(buf)
+ 		if err != nil {
+ 			dbg("[DATA-READ] data conn closed: %v", err)
+-			s.failStream(fmt.Errorf("video data channel closed: %w", err))
++			s.failStream(fmt.Errorf("%w: %w", ErrVideoChannelClosed, err))
+ 			return
+ 		}
+ 		dbg("[DATA-READ] received %d bytes from receiver: %02x", n, buf[:min(n, 64)])
+@@ -1692,6 +1699,18 @@ func (s *MirrorSession) stopCaptureOnStreamFailure(capture *ScreenCapture) func(
+ // StreamFrames forwards complete encoded pictures with their capture PTS.
+ // Decoder configuration is sent separately; picture samples retain encoder SEI.
+ func (s *MirrorSession) StreamFrames(ctx context.Context, capture *ScreenCapture, startDelay time.Duration) error {
++	return s.StreamFramesWithStats(ctx, capture, startDelay, nil)
++}
++
++// DeliveryCounts reports complete local socket writes and RTSP feedback
++// request outcomes. The receiver's presentation state is unavailable.
++func (s *MirrorSession) DeliveryCounts() (sent, feedbackOK, feedbackErrors uint64) {
++	return s.sentFrames.Load(), s.feedbackOK.Load(), s.feedbackErrors.Load()
++}
++
++// StreamFramesWithStats reports successfully written pictures per second, encoded
++// picture kbit/s (excluding audio and transport headers), and the coded dimensions.
++func (s *MirrorSession) StreamFramesWithStats(ctx context.Context, capture *ScreenCapture, startDelay time.Duration, report func(fps, kbps, width, height int)) error {
+ 	if capture == nil {
+ 		return fmt.Errorf("video capture is nil")
+ 	}
+@@ -1725,6 +1744,13 @@ func (s *MirrorSession) StreamFrames(ctx context.Context, capture *ScreenCapture
+ 		}
+ 	}
+ 
++	var stats *videoSendStats
++	if report != nil {
++		stats = &videoSendStats{}
++		stop := stats.reportUntilStopped(ctx, report)
++		defer stop()
++	}
++	var encodedWidth, encodedHeight int
+ 	packetizer := mirrorVideoPacketizer{codec: codec}
+ 	frameCount := 0
+ 	var lastProgress time.Time
+@@ -1755,6 +1781,7 @@ func (s *MirrorSession) StreamFrames(ctx context.Context, capture *ScreenCapture
+ 					if err := s.sendCodecFrame(config, timestamp); err != nil {
+ 						return fmt.Errorf("send %s codec: %w", codec, err)
+ 					}
++					encodedWidth, encodedHeight = width, height
+ 					packetizer.configured()
+ 				}
+ 				payload := frame.payload
+@@ -1766,6 +1793,10 @@ func (s *MirrorSession) StreamFrames(ctx context.Context, capture *ScreenCapture
+ 					return fmt.Errorf("send %s frame: %w", codec, err)
+ 				}
+ 				writeEnded := time.Now()
++				s.sentFrames.Add(1)
++				if stats != nil {
++					stats.sent(len(frame.payload), encodedWidth, encodedHeight)
++				}
+ 				if duration := writeEnded.Sub(writeStarted); duration > maximumWriteDuration {
+ 					maximumWriteDuration = duration
+ 				}
+@@ -2409,9 +2440,11 @@ func (s *MirrorSession) feedbackLoop(ctx context.Context) {
+ 		body, headers, err := s.client.rtspRequest("POST", "/feedback", "", nil, nil)
+ 		receivedAt := time.Now()
+ 		if err != nil {
++			s.feedbackErrors.Add(1)
+ 			dbg("[FEEDBACK] error: %v", err)
+ 			return
+ 		}
++		s.feedbackOK.Add(1)
+ 		if s.mediaClock != nil {
+ 			if err := s.mediaClock.reanchor(headers, receivedAt); err != nil {
+ 				dbg("[PTP] feedback clock update ignored: %v", err)
+diff --git a/internal/airplay/mirror_test.go b/internal/airplay/mirror_test.go
+index 19810d1..40fe854 100644
+--- a/internal/airplay/mirror_test.go
++++ b/internal/airplay/mirror_test.go
+@@ -4,10 +4,10 @@ import (
+ 	"bytes"
+ 	"context"
+ 	"encoding/binary"
++	"errors"
+ 	"io"
+ 	"math"
+ 	"net"
+-	"strings"
+ 	"testing"
+ 	"time"
+ 
+@@ -35,7 +35,7 @@ func TestStreamFramesStopsWhenReceiverClosesDataChannel(t *testing.T) {
+ 
+ 	select {
+ 	case err := <-result:
+-		if err == nil || !strings.Contains(err.Error(), "video data channel closed") {
++		if !errors.Is(err, ErrVideoChannelClosed) || !errors.Is(err, io.EOF) {
+ 			t.Fatalf("StreamFrames error = %v, want receiver disconnect", err)
+ 		}
+ 	case <-time.After(time.Second):
+diff --git a/internal/airplay/pizarra_card.h b/internal/airplay/pizarra_card.h
+new file mode 100644
+index 0000000..16ef012
+--- /dev/null
++++ b/internal/airplay/pizarra_card.h
+@@ -0,0 +1,86 @@
++// Linked into capture_pipeline_linked.go. All card changes are serialized by
++// linkedGStreamerPipeline.mu. The capture and card feed the same encoder.
++#include <gst/app/gstappsrc.h>
++#include <gst/video/video.h>
++
++typedef struct {
++    GstElement *selector;
++    GstAppSrc *source;
++    GstElement *va_caps;
++    GstPad *capture_pad, *card_pad;
++    GstBuffer *picture;
++    GstClockTime interval;
++} DTCard;
++
++static void dt_card_init(DTCard *c, GstElement *pipeline, gboolean show) {
++    c->selector = gst_bin_get_by_name(GST_BIN(pipeline), "emite-selector");
++    if (!c->selector) return;
++    c->source = GST_APP_SRC(gst_bin_get_by_name(GST_BIN(pipeline), "emite-card"));
++    c->va_caps = gst_bin_get_by_name(GST_BIN(pipeline), "emite-va-caps");
++    c->capture_pad = gst_element_get_static_pad(c->selector, "sink_0");
++    c->card_pad = gst_element_get_static_pad(c->selector, "sink_1");
++    g_object_set(c->selector, "active-pad", show ? c->card_pad : c->capture_pad, NULL);
++}
++
++static void dt_card_clear(DTCard *c) {
++    gst_clear_buffer(&c->picture);
++    gst_clear_object(&c->card_pad);
++    gst_clear_object(&c->capture_pad);
++    gst_clear_object(&c->source);
++    gst_clear_object(&c->va_caps);
++    gst_clear_object(&c->selector);
++}
++
++// Convert the opaque PNG once into the exact raw capture geometry and color
++// space. The appsrc then queues shallow copies at the negotiated frame rate.
++// A hardware capture retains its VA surface path through its own postprocessor.
++static gint64 dt_card_load(DTCard *c, const guint8 *rgba, int width, int height, int stride) {
++    GstCaps *target = gst_pad_get_current_caps(c->capture_pad);
++    if (!target) return 0; // Capture has not negotiated yet.
++    GstVideoInfo info;
++    if (!gst_video_info_from_caps(&info, target)) {
++        gst_caps_unref(target);
++        return 0;
++    }
++    if (c->va_caps) g_object_set(c->va_caps, "caps", target, NULL);
++    target = gst_caps_make_writable(target);
++    gst_caps_set_features(target, 0, gst_caps_features_new_empty());
++    GstCaps *rgba_caps = gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, "RGBA",
++        "width", G_TYPE_INT, width, "height", G_TYPE_INT, height,
++        "framerate", GST_TYPE_FRACTION, 0, 1, NULL);
++    GstBuffer *raw = gst_buffer_new_allocate(NULL, (gsize)height * stride, NULL);
++    gst_buffer_fill(raw, 0, rgba, (gsize)height * stride);
++    GstSample *input = gst_sample_new(raw, rgba_caps, NULL, NULL);
++    gst_caps_unref(rgba_caps);
++    gst_buffer_unref(raw);
++    GError *error = NULL;
++    GstSample *converted = gst_video_convert_sample(input, target, 2 * GST_SECOND, &error);
++    gst_sample_unref(input);
++    g_clear_error(&error);
++    if (!converted) {
++        gst_caps_unref(target);
++        return -1;
++    }
++    gst_buffer_replace(&c->picture, gst_sample_get_buffer(converted));
++    gst_app_src_set_caps(c->source, target);
++    gst_caps_unref(target);
++    gst_sample_unref(converted);
++    c->interval = info.fps_n > 0 && info.fps_d > 0
++        ? gst_util_uint64_scale(GST_SECOND, info.fps_d, info.fps_n) : GST_SECOND / 30;
++    g_object_set(c->selector, "active-pad", c->card_pad, NULL);
++    return c->interval;
++}
++
++static void dt_card_tick(DTCard *c) {
++    if (!c->picture || gst_app_src_get_current_level_bytes(c->source) != 0) return;
++    GstBuffer *next = gst_buffer_copy(c->picture);
++    GST_BUFFER_PTS(next) = GST_CLOCK_TIME_NONE;
++    GST_BUFFER_DTS(next) = GST_CLOCK_TIME_NONE;
++    GST_BUFFER_DURATION(next) = c->interval;
++    gst_app_src_push_buffer(c->source, next);
++}
++
++static void dt_card_hide(DTCard *c) {
++    g_object_set(c->selector, "active-pad", c->capture_pad, NULL);
++    gst_clear_buffer(&c->picture);
++}
+diff --git a/internal/airplay/pizarra_card_test.go b/internal/airplay/pizarra_card_test.go
+new file mode 100644
+index 0000000..4f3db44
+--- /dev/null
++++ b/internal/airplay/pizarra_card_test.go
+@@ -0,0 +1,116 @@
++//go:build gstreamer_cgo && cgo && linux
++
++package airplay
++
++import (
++	"context"
++	"image"
++	"image/color"
++	"image/draw"
++	"image/png"
++	"io"
++	"os"
++	"path/filepath"
++	"testing"
++	"time"
++)
++
++func TestPizarraCardSwitchWithOneCaptureBuffer(t *testing.T) {
++	if !hasGstElement("imagefreeze") || !hasGstElement("videotestsrc") {
++		t.Skip("static source test plugins are unavailable")
++	}
++	const width, height = 64, 48
++	dir := filepath.Join(t.TempDir(), "session")
++	if err := os.Mkdir(dir, 0700); err != nil {
++		t.Fatal(err)
++	}
++	card := filepath.Join(dir, "card.png")
++	t.Setenv("EMITE_CARD_FILE", card)
++	paint := func(c color.RGBA) {
++		img := image.NewRGBA(image.Rect(0, 0, 16, 12))
++		draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
++		f, err := os.Create(card + ".tmp")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err = png.Encode(f, img); err != nil {
++			t.Fatal(err)
++		}
++		if err = f.Close(); err != nil {
++			t.Fatal(err)
++		}
++		if err = os.Rename(card+".tmp", card); err != nil {
++			t.Fatal(err)
++		}
++	}
++	blue, red, green := color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}, color.RGBA{0, 255, 0, 255}
++	for _, preloaded := range []bool{false, true} {
++		if preloaded {
++			paint(red)
++		}
++		args := []string{
++			"videotestsrc", "pattern=blue", "num-buffers=1", "!", "imagefreeze", "is-live=true", "!",
++			"video/x-raw,format=RGB,width=64,height=48,framerate=12/1", "!",
++			"videorate", "name=doubletake-rate", "drop-only=true", "!", "identity", "!", "fdsink", "fd=1",
++		}
++		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
++		p, err := newLinkedGStreamerPipeline(ctx, args, encoderResult{name: "identity"}, nil)
++		if err != nil {
++			cancel()
++			t.Fatal(err)
++		}
++		func() {
++			defer func() { cancel(); p.reader.Close(); p.stop(); <-p.done }()
++			check := func(want color.RGBA, first bool) {
++				t.Helper()
++				start := time.Now()
++				var found []time.Time
++				for time.Since(start) < 3*time.Second {
++					buf := make([]byte, width*height*3)
++					if _, err := io.ReadFull(p.reader, buf); err != nil {
++						t.Fatal(err)
++					}
++					got := color.RGBA{buf[0], buf[1], buf[2], 255}
++					if got != want {
++						if first || len(found) > 0 {
++							t.Fatalf("unexpected frame %v, want %v", got, want)
++						}
++						continue
++					}
++					found = append(found, time.Now())
++					if len(found) == 6 {
++						elapsed := found[5].Sub(found[0])
++						if elapsed < 200*time.Millisecond || elapsed > 800*time.Millisecond {
++							t.Fatalf("cadence %s for 5 intervals", elapsed)
++						}
++						t.Logf("preloaded=%v color=%v 6 frames over %v", preloaded, want, elapsed)
++						return
++					}
++				}
++				t.Fatalf("timed out waiting for %v", want)
++			}
++			if !preloaded {
++				check(blue, true)
++				// A replaced session directory invalidates the inotify watch.
++				// The active stream must still see subsequent cards.
++				if err := os.Rename(dir, dir+".old"); err != nil {
++					t.Fatal(err)
++				}
++				if err := os.Mkdir(dir, 0700); err != nil {
++					t.Fatal(err)
++				}
++				paint(red)
++			}
++			check(red, preloaded)
++			paint(green)
++			check(green, false)
++			if err := os.Remove(card); err != nil {
++				t.Fatal(err)
++			}
++			check(blue, false)
++			if source, _ := p.bufferCounts(); source != 1 {
++				t.Fatalf("source buffers=%d, want 1", source)
++			}
++		}()
++	}
++}
+diff --git a/internal/airplay/video_send_stats.go b/internal/airplay/video_send_stats.go
+new file mode 100644
+index 0000000..318dd1c
+--- /dev/null
++++ b/internal/airplay/video_send_stats.go
+@@ -0,0 +1,54 @@
++package airplay
++
++import (
++	"context"
++	"math"
++	"sync"
++	"time"
++)
++
++type videoSendStats struct {
++	mu            sync.Mutex
++	frames, bytes uint64
++	width, height int
++}
++
++func (s *videoSendStats) sent(size, width, height int) {
++	s.mu.Lock()
++	s.frames++
++	s.bytes += uint64(size)
++	s.width, s.height = width, height
++	s.mu.Unlock()
++}
++
++// Keep sampling while the sender is idle or blocked writing to the receiver.
++func (s *videoSendStats) reportUntilStopped(ctx context.Context, report func(fps, kbps, width, height int)) func() {
++	ctx, cancel := context.WithCancel(ctx)
++	done := make(chan struct{})
++	last := time.Now()
++	ticker := time.NewTicker(time.Second)
++	go func() {
++		defer close(done)
++		defer ticker.Stop()
++		for {
++			select {
++			case <-ctx.Done():
++				return
++			case <-ticker.C:
++				s.mu.Lock()
++				now := time.Now()
++				frames, bytes, width, height := s.frames, s.bytes, s.width, s.height
++				s.frames, s.bytes = 0, 0
++				s.mu.Unlock()
++				seconds := now.Sub(last).Seconds()
++				last = now
++				report(int(math.Round(float64(frames)/seconds)),
++					int(math.Round(float64(bytes)*8/(1000*seconds))), width, height)
++			}
++		}
++	}()
++	return func() {
++		cancel()
++		<-done
++	}
++}

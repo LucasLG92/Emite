@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/local/pizarra/lan">
+    <file alias="join.html">lan/join.html</file>
+    <file alias="join.css">lan/join.css</file>
+    <file alias="player.html">lan/player.html</file>
+    <file alias="player.css">lan/player.css</file>
+    <file alias="player.js">lan/player.js</file>
+    <file alias="hls.js" compressed="true">lan/hls.min.js</file>
+  </gresource>
+  <gresource prefix="/local/pizarra">
+    <file>pizarra.css</file>
+  </gresource>
+</gresources>

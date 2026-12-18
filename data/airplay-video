@@ -1,0 +1,163 @@
+#!/usr/bin/python3
+"""Play a private live HLS stream on a classic AirPlay video receiver."""
+import http.client
+import ipaddress
+import math
+import plistlib
+import select
+import socket
+import sys
+import threading
+import time
+import uuid
+from urllib.parse import urlsplit
+
+
+class PlaybackError(Exception):
+    def __init__(self, code):
+        self.code = code
+
+
+def read_events(sock):
+    # /reverse turns the receiver into an HTTP client on this socket.
+    try:
+        stream = sock.makefile("rb")
+        with stream:
+            while stream.readline(4096).startswith(b"POST "):
+                headers = http.client.parse_headers(stream)
+                size = int(headers.get("Content-Length", "0"))
+                if not 0 <= size <= 1048576 or len(stream.read(size)) != size:
+                    return
+                sock.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+    except (OSError, http.client.HTTPException, ValueError):
+        pass
+
+
+def reverse_channel(host, port, headers):
+    conn = http.client.HTTPConnection(host, port, timeout=4)
+    try:
+        conn.request("POST", "/reverse", b"", {**headers, "X-Apple-Purpose": "event",
+                     "Connection": "Upgrade", "Upgrade": "PTTH/1.0"})
+        response = conn.getresponse()
+        if response.status != 101 or conn.sock is None:
+            return None
+        sock, conn.sock = conn.sock, None
+        sock.settimeout(None)
+        threading.Thread(target=read_events, args=(sock,), daemon=True).start()
+        return sock
+    except (OSError, http.client.HTTPException):
+        return None
+    finally:
+        conn.close()
+
+
+def play(host, port, url):
+    session = str(uuid.uuid4()).upper()
+    headers = {"User-Agent": "MediaControl/1.0", "X-Apple-Session-ID": session,
+               "Connection": "keep-alive"}
+    control = http.client.HTTPConnection(host, port, timeout=5)
+    control.connect()
+    events = None
+    started = False
+
+    def request(method, path, payload=None):
+        # Several receivers attach their player to this exact TCP connection.
+        if control.sock is None:
+            raise PlaybackError(24)
+        fields = dict(headers)
+        if payload is not None:
+            fields["Content-Type"] = "application/x-apple-binary-plist"
+        control.request(method, path, body=payload, headers=fields)
+        response = control.getresponse()
+        body = response.read(1048577)
+        if response.status in (401, 403):
+            raise PlaybackError(23)
+        if path == "/play" and response.status in (400, 415, 422):
+            raise PlaybackError(28)
+        if response.status != 200 or len(body) > 1048576:
+            raise PlaybackError(24)
+        return body
+
+    try:
+        info = plistlib.loads(request("GET", "/server-info"))
+        if not isinstance(info, dict):
+            raise PlaybackError(24)
+        before = plistlib.loads(request("GET", "/playback-info"))
+        # A paused movie still belongs to the previous viewer. Ignore idle
+        # receivers that only report a zero rate or an ended timeline.
+        position = before.get("position")
+        duration = before.get("duration")
+        paused = (before.get("readyToPlay") and isinstance(position, (int, float))
+                  and isinstance(duration, (int, float)) and 0 <= position < duration)
+        if float(before.get("rate", 0)) > 0 or paused:
+            raise PlaybackError(25)
+        events = reverse_channel(host, port, headers)
+        request("POST", "/play", plistlib.dumps({
+            "Content-Location": url, "Start-Position": 0.0, "Start-Position-Seconds": 0.0,
+            "uuid": session, "X-Apple-Session-ID": session, "rate": 1.0,
+        }, fmt=plistlib.FMT_BINARY))
+        started = True
+        print("PIZARRA_VIDEO_ACCEPTED", flush=True)
+        playing = False
+        last_playing = time.monotonic()
+        next_report = last_playing + 8
+        while True:
+            if select.select([sys.stdin], [], [], 2)[0]:
+                if getattr(sys.stdin.buffer, "raw", sys.stdin.buffer).readline(32).strip() == b"hls" and url.endswith("/live.ts"):
+                    raise PlaybackError(28)
+                break
+            state = plistlib.loads(request("GET", "/playback-info"))
+            if state.get("readyToPlay") and float(state.get("rate", 0)) > 0:
+                last_playing = time.monotonic()
+                if last_playing >= next_report:
+                    next_report = last_playing + 10
+                    duration = state.get("duration")
+                    position = state.get("position")
+                    if (isinstance(duration, (int, float)) and isinstance(position, (int, float))
+                            and math.isfinite(duration) and 0 <= position <= duration <= 120):
+                        print(f"PIZARRA_VIDEO_BUFFER {round(1000 * (duration - position))}", flush=True)
+                if not playing:
+                    print("PIZARRA_VIDEO_PLAYING", flush=True)
+                    playing = True
+            elif time.monotonic() - last_playing >= (12 if url.endswith("/live.ts") and not playing else 25):
+                raise PlaybackError(26 if playing else 27)
+    finally:
+        if started and control.sock is not None:
+            try:
+                request("POST", "/stop")
+            except (OSError, http.client.HTTPException, PlaybackError):
+                pass
+        control.close()
+        if events:
+            events.close()
+
+
+def main():
+    host = str(ipaddress.IPv4Address(sys.argv[1]))
+    port = int(sys.argv[2])
+    # Keep commands in the kernel pipe: select cannot see BufferedReader read-ahead.
+    url = getattr(sys.stdin.buffer, "raw", sys.stdin.buffer).readline(2048).decode("ascii").strip()
+    if not url:
+        return
+    parts = urlsplit(url)
+    if parts.scheme != "http" or not parts.path.endswith(("/video.m3u8", "/live.ts")):
+        raise PlaybackError(24)
+    try:
+        play(host, port, url)
+    except PlaybackError as error:
+        if not url.endswith("/live.ts") or error.code not in (27, 28):
+            raise
+        print("PIZARRA_VIDEO_HLS", flush=True)
+        play(host, port, url.removesuffix("live.ts") + "video.m3u8")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except PlaybackError as exc:
+        sys.exit(exc.code)
+    except KeyboardInterrupt:
+        pass
+    except (OSError, ValueError, TypeError, AttributeError, plistlib.InvalidFileException,
+            http.client.HTTPException):
+        sys.exit(24)

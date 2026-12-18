@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unirse a una emisión · Emite</title>
+  <link rel="stylesheet" href="/join.css">
+</head>
+<body class="entry">
+  <main class="panel">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Emite</div>
+    <h1>Unirse a la emisión</h1>
+    <form action="/" method="get">
+      <label for="code">Código de acceso</label>
+      <input id="code" name="code" placeholder="0000" minlength="4" maxlength="4"
+             inputmode="numeric" pattern="[0-9]{4}" spellcheck="false" autocomplete="off" enterkeyhint="go"
+             aria-describedby="code-hint code-error" required>
+      <!-- JOIN_ERROR -->
+      <p id="code-hint">Introduce el código de 4 cifras que aparece en Emite.</p>
+      <button type="submit">Ver emisión <span class="arrow" aria-hidden="true">→</span></button>
+    </form>
+  </main>
+</body>
+</html>
