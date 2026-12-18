@@ -8,6 +8,8 @@
 
 Cast a single window to a classroom display over **Miracast, Google Cast or AirPlay**. Students can scan a QR code to follow along in their browsers without installing an app. No display in the room? Share directly over the local network.
 
+**[Windows 10/11 x64 preview](windows/README.md#english)** · Share by link and QR without audio. [Windows builds](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) · [Arch tests and packages](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml)
+
 <p align="center"><img src="docs/img/inicio.png" width="680" alt="Emite with link sharing and a single window selected, system audio off"></p>
 <p align="center"><sub>Emite in test mode with simulated receivers. The screenshots show the Spanish interface.</sub></p>
 
