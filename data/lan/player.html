@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ver emisión · Emite</title>
+  <base href="@STREAM_PATH@">
+  <link rel="stylesheet" href="/join.css">
+  <link rel="stylesheet" href="player.css">
+  <script defer src="hls.js"></script>
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <main @PROJECTION@>
+    <video playsinline tabindex="0" aria-label="Emisión de Emite" hidden></video>
+    <div class="entry" id="controls">
+      <div class="panel">
+        <div class="brand"><span class="mark" aria-hidden="true"></span>Emite</div>
+        <h1>Ver la emisión</h1>
+        <p role="status"></p>
+        <button type="button"><span class="play" aria-hidden="true"></span><span id="action">Reproducir</span></button>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

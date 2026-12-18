@@ -1,0 +1,35 @@
+body { background: #101010; }
+
+video {
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  object-fit: contain;
+}
+
+video:focus-visible { outline-offset: -3px; }
+p:empty { margin: 0; }
+
+.play {
+  width: 0;
+  height: 0;
+  border-top: .34rem solid transparent;
+  border-bottom: .34rem solid transparent;
+  border-left: .54rem solid currentColor;
+}
+
+main { display: grid; }
+main > * { grid-area: 1 / 1; }
+#controls { position: relative; }
+
+.projection-card {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #131314;
+  pointer-events: none;
+}

@@ -1,0 +1,116 @@
+#!/usr/bin/bash -p
+# Privileged peer selection and temporary RTSP access for Pizarra.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+
+# Disabled site-specific template. Never accept peer identifiers from the caller.
+readonly device=p2p-dev-wlan0 peer='' bssid=''
+readonly group_ssid=''
+[[ -n $peer && -n $bssid && -n $group_ssid ]] || exit 2
+readonly uuid=${1:-}
+[[ $# == 1 && $EUID == 0 && ${PKEXEC_UID:-} =~ ^[1-9][0-9]*$ ]] || exit 2
+[[ $uuid =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || exit 2
+owner=$(/usr/bin/id -nu -- "$PKEXEC_UID")
+[[ $owner =~ ^[a-zA-Z0-9_.-]+$ ]] || exit 2
+
+read_device() {
+    local fields
+    fields=$(/usr/bin/nmcli --escape no -g GENERAL.STATE,GENERAL.CON-UUID,GENERAL.IP-IFACE device show "$device")
+    mapfile -t device_fields <<<"$fields"
+    state=${device_fields[0]%% *}
+    active_uuid=${device_fields[1]:-}
+    interface=${device_fields[2]:-}
+}
+
+owned_profile() {
+    local fields
+    fields=$(/usr/bin/nmcli --escape no -g connection.type,connection.permissions,wifi-p2p.peer connection show uuid "$uuid") || return 1
+    local -a properties
+    mapfile -t properties <<<"$fields"
+    [[ ${#properties[@]} == 3 && ${properties[0]} == wifi-p2p &&
+       ${properties[1]%:} == "user:$owner" && ${properties[2],,} == "$peer" ]]
+}
+
+cli() {
+    /usr/bin/wpa_cli -p /run/wpa_supplicant -i "$device" "$@"
+}
+
+wait_while_open() {
+    local status
+    if IFS= read -r -t "$1"; then
+        exit 0
+    else
+        status=$?
+    fi
+    # Bash returns a status greater than 128 on timeout, and 1 on EOF.
+    (( status > 128 )) || exit 0
+}
+
+firewall() {
+    local link local_ip expiry
+    # UFW may not be running. Leave other firewalls to their own policy.
+    /usr/bin/iptables --wait 3 -S ufw-before-input >/dev/null 2>&1 || return 0
+    [[ $interface =~ ^p2p-wlan0-[0-9]+$ ]] || return 1
+    link=$(/usr/bin/iw dev "$interface" link) || return 1
+    [[ $link == "Connected to $bssid "* ]] || return 1
+    local_ip=$(/usr/bin/ip -4 -o addr show dev "$interface" scope global |
+        /usr/bin/awk 'NR == 1 { sub(/\/.*/, "", $4); print $4 }') || return 1
+    [[ -n $local_ip ]] || return 1
+    expiry=$(/usr/bin/date -u -d '+120 seconds' '+%Y-%m-%dT%H:%M:%S') || return 1
+    rule=(-i "$interface" -d "$local_ip" -p tcp --dport 7236 -m mac --mac-source "$bssid"
+          -m time --datestop "$expiry" -m comment --comment "pizarra-$uuid" -j ACCEPT)
+    /usr/bin/iptables --wait 3 -I ufw-before-input 1 "${rule[@]}" || return 1
+    return 0
+}
+
+rule=()
+cleanup() {
+    if (( ${#rule[@]} )); then
+        /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT HUP
+
+exec 9>/run/pizarra-miracast-arroz.lock
+/usr/bin/flock --exclusive --timeout 2 9 || exit 2
+wait_while_open 0.01
+read_device
+[[ $state == 30 && $(cli ping) == PONG ]] || exit 2
+printf 'READY\n'
+
+deadline=$((SECONDS + 20))
+until [[ $state == 50 && $active_uuid == "$uuid" ]]; do
+    (( SECONDS < deadline )) || exit 3
+    wait_while_open 0.25
+    read_device
+done
+
+# CONFIG is entered just before NetworkManager sends its own Connect request.
+wait_while_open 0.6
+read_device
+[[ $state == 50 && $active_uuid == "$uuid" ]] && owned_profile || exit 3
+details=$(cli p2p_peer "$peer")
+/usr/bin/grep -Fxq 'device_name=el receptor configurado' <<<"$details" || exit 3
+[[ $(cli p2p_connect "$peer" pbc join freq=5180 "ssid=$group_ssid") == OK ]] || exit 3
+
+deadline=$((SECONDS + 48))
+while (( SECONDS < deadline )); do
+    wait_while_open 0.2
+    read_device
+    [[ $active_uuid == "$uuid" ]] || exit 0
+    if [[ $state == 100 ]]; then
+        owned_profile || exit 3
+        firewall || exit 4
+        break
+    fi
+done
+[[ $state == 100 ]] || exit 3
+
+deadline=$((SECONDS + 115))
+while (( SECONDS < deadline && ${#rule[@]} )); do
+    wait_while_open 0.5
+    read_device
+    [[ $state == 100 && $active_uuid == "$uuid" ]] || break
+done

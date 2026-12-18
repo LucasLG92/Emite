@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="local.pizarra.airplay-firewall">
+    <description>Allow this AirPlay receiver through the firewall</description>
+    <description xml:lang="es">Permitir este receptor AirPlay en el cortafuegos</description>
+    <message>Authorize a temporary firewall exception for this AirPlay receiver</message>
+    <message xml:lang="es">Autoriza una excepción temporal para este receptor AirPlay</message>
+    <icon_name>video-display</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/pizarra/airplay-firewall</annotate>
+  </action>
+</policyconfig>

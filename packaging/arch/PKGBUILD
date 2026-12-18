@@ -1,0 +1,70 @@
+pkgbase=pizarra
+pkgname=('pizarra' 'pizarra-miracast-helper')
+pkgver=0.9.20
+pkgrel=1
+arch=('x86_64')
+license=('GPL-3.0-or-later')
+makedepends=(
+  'glib2-devel' 'meson' 'ninja' 'go' 'rust' 'libfdk-aac' 'qrencode'
+  'avahi' 'glib2' 'gtk4' 'libadwaita' 'libnm' 'networkmanager' 'json-glib' 'libportal-gtk4'
+  'libsoup3' 'protobuf-c' 'gstreamer' 'gst-rtsp-server' 'gst-plugins-base' 'xdg-desktop-portal'
+)
+checkdepends=('desktop-file-utils')
+source=('doubletake-0.6.0.tar.gz')
+sha256sums=('a1f878000075259ca467c7a49cad3968b31d99798ab6748164cc9beb3ed78928')
+
+prepare() {
+  patch -d "$srcdir/doubletake-0.6.0" -p1 -i "$startdir/../../data/doubletake-0.6.0-pizarra.patch"
+}
+
+build() {
+  meson setup "$srcdir/build" "$startdir/../.." --prefix=/usr --buildtype=release
+  meson compile -C "$srcdir/build"
+  cd "$srcdir/doubletake-0.6.0"
+  CGO_ENABLED=1 go build -trimpath -tags 'gstreamer_cgo fdk_aac' \
+    -ldflags '-s -w -X doubletake/internal/version.Version=v0.6.0-pizarra.8 -X doubletake/internal/version.Commit=be27776beb05' \
+    -o "$srcdir/pizarra-doubletake" ./cmd/doubletake
+}
+
+check() {
+  meson test -C "$srcdir/build" --print-errorlogs
+}
+
+package_pizarra() {
+  pkgdesc='Proyecta en pizarras y televisores por Miracast, Google Cast, AirPlay y HLS'
+  license+=('LGPL-3.0-or-later' 'Apache-2.0' 'LGPL-2.1-or-later')
+  depends=(
+    'avahi' 'glib2' 'gtk4' 'libadwaita' 'libnm' 'networkmanager'
+    'json-glib' 'libportal-gtk4' 'libsoup3' 'protobuf-c' 'qrencode' 'libfdk-aac'
+    'gstreamer' 'gst-rtsp-server' 'gst-plugin-pipewire'
+    'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-plugins-ugly' 'gst-libav'
+    'xdg-desktop-portal' 'python'
+  )
+  optdepends=(
+    'google-chrome: duplicación de pestaña en receptores Google Cast'
+    'python-gobject: control de la pestaña de Chrome desde Emite'
+    'nvidia-utils: codificación H.264 por NVENC en tarjetas NVIDIA'
+    'cuda: incluye NVRTC para reescalar con NVIDIA CUDA'
+    'gst-plugin-va: acelera el escalado y la codificación H.264 por VA-API'
+    'xdg-desktop-portal-kde: selector de pantalla en KDE Plasma'
+    'xdg-desktop-portal-gnome: selector de pantalla en GNOME'
+    'wpa_supplicant: Wi-Fi Direct con NetworkManager'
+    'pizarra-miracast-helper: acceso temporal a las emisiones locales con UFW'
+  )
+  DESTDIR="$pkgdir" meson install -C "$srcdir/build" --no-rebuild
+  install -Dm644 -t "$pkgdir/usr/share/licenses/pizarra" "$startdir"/../../LICENSES/*.txt
+  install -Dm755 "$srcdir/pizarra-doubletake" "$pkgdir/usr/lib/pizarra/doubletake"
+  install -Dm644 "$srcdir/doubletake-0.6.0/LICENSE" "$pkgdir/usr/share/licenses/pizarra/Doubletake-LGPL"
+  install -Dm644 "$srcdir/doubletake-0.6.0/COPYING.GPL" "$pkgdir/usr/share/licenses/pizarra/Doubletake-GPL"
+}
+
+package_pizarra-miracast-helper() {
+  pkgdesc='Asistente autorizado de red para Emite'
+  depends=('bash' 'coreutils' 'gawk' 'grep' 'iproute2' 'iptables' 'iw' 'networkmanager' 'polkit' 'util-linux' 'wpa_supplicant')
+  install -Dm755 "$startdir/../../data/lan-firewall" "$pkgdir/usr/lib/pizarra/lan-firewall"
+  install -Dm644 "$startdir/../../data/local.pizarra.lan-firewall.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/local.pizarra.lan-firewall.policy"
+  install -Dm755 "$startdir/../../data/airplay-firewall" "$pkgdir/usr/lib/pizarra/airplay-firewall"
+  install -Dm644 "$startdir/../../data/local.pizarra.airplay-firewall.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/local.pizarra.airplay-firewall.policy"
+}
