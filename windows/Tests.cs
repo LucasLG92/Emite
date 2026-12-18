@@ -37,6 +37,11 @@ namespace Emite {
                     sample.Hide();
                     Check(source.Read(false)==null,"Hidden window stops capture");
                 }
+                int port=8009;
+                IPAddress address;
+                Check(MainWindow.Endpoint("192.168.1.40:7000",ref port,out address) && port==7000,"Receiver IP and port");
+                Check(!MainWindow.Endpoint("127.0.0.1:8009",ref port,out address) &&
+                      !MainWindow.Endpoint("192.168.0.5:99999",ref port,out address),"Reject invalid receivers");
                 using(var test=new Bitmap(1600,900))
                 using(var g=Graphics.FromImage(test))
                 using(var session=new Session(IPAddress.Loopback)) {
@@ -62,6 +67,23 @@ namespace Emite {
                     session.Show(null);
                     using(var image=new Bitmap(new MemoryStream(Get(frame))))
                         Check(image.Width==800 && image.GetPixel(0,0).R<50,"Privacy card");
+                    using(var display=new Projection(new Rectangle(-16000,-16000,640,360))) {
+                        display.Frame(regular);
+                        Check(display.BackgroundImage.Width==1280 && display.FormBorderStyle==FormBorderStyle.None,
+                              "Extended display output");
+                        display.Frame(null);
+                        Check(display.BackgroundImage==null,"Clear extended display");
+                    }
+                    session.EnableMedia("web","-",0,false);
+                    session.Show(regular);
+                    for(int i=0;i<150 && session.MediaStatus=="STARTING";i++) System.Threading.Thread.Sleep(100);
+                    Check(session.MediaStatus=="READY","HLS worker startup");
+                    Check(Encoding.UTF8.GetString(Get(url)).Contains("hls.min.js") &&
+                          Get(url+"hls.min.js").Length>10000,"Packaged HLS viewer");
+                    string manifest=Encoding.UTF8.GetString(Get(url+"video.m3u8"));
+                    string segment=Array.Find(manifest.Split('\n'),x=>x.StartsWith("part"));
+                    Check(manifest.Contains("#EXTM3U") && segment!=null && Get(url+segment.Trim())[0]==0x47,
+                          "Live MPEG-TS over HTTP");
                     session.Dispose();
                     bool ended=false;
                     try {Get(url);} catch(WebException) {ended=true;}

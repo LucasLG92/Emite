@@ -70,9 +70,10 @@ class AirPlayTests(unittest.TestCase):
 
     def play(self):
         output = io.StringIO()
-        with contextlib.redirect_stdout(output), patch.object(sys, "stdin", SimpleNamespace(buffer=io.BytesIO())), patch("select.select", side_effect=[
-                ([], [], []), ([object()], [], [])]):
-            player["play"](*self.receiver.server_address, url)
+        # Keep the mock local. On Windows the HTTP server also relies on select.
+        poll = Mock(side_effect=[None, b"stop"])
+        with contextlib.redirect_stdout(output):
+            player["play"](*self.receiver.server_address, url, poll)
         return output.getvalue().splitlines()
 
     def test_stop_already_queued_with_url_is_processed(self):

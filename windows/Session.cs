@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 
 namespace Emite {
-    // All clients share the same encoded frame. No frames are written to disk.
+    // All clients share the same encoded frame. HLS uses a temporary rolling playlist when enabled.
     sealed class Session : IDisposable {
         readonly TcpListener server;
         readonly string route;
@@ -19,6 +19,16 @@ namespace Emite {
         readonly byte[] hidden;
         volatile byte[] current;
         volatile bool stopped;
+        Media media;
+        bool frozen;
+        public string MediaStatus {get {return media==null?"":media.Status;}}
+        public void EnableMedia(string kind,string target,int port,bool audio) {
+            media=new Media(kind,target,port,audio,Url,current);
+        }
+        public void Freeze(bool value) {
+            frozen=value;
+            if(media!=null && value) media.Update(current,true);
+        }
         public string Url { get; private set; }
 
         public Session(IPAddress address) {
@@ -59,11 +69,16 @@ namespace Emite {
             }
         }
 
-        public void Show(byte[] bytes) { if (!stopped) current = bytes ?? hidden; }
+        public void Show(byte[] bytes) {
+            if(stopped) return;
+            current=bytes ?? hidden;
+            if(media!=null) media.Update(current,bytes==null || frozen);
+        }
         public void Dispose() {
             stopped = true;
             current = hidden;
             server.Stop();
+            if(media!=null) media.Dispose();
         }
 
         void Accept() {
@@ -108,20 +123,33 @@ document.onclick=()=>document.documentElement.requestFullscreen?.();refresh()</s
                 header=Encoding.ASCII.GetString(buffer,0,count);
             } while (!header.Contains("\r\n\r\n") && count<buffer.Length);
             var first=header.Split('\r')[0].Split(' ');
-            bool ok = first.Length==3 && first[0]=="GET" &&
+            bool ok = first.Length==3 && (first[0]=="GET" || first[0]=="HEAD" || first[0]=="OPTIONS") &&
                 header.IndexOf("\r\nHost: "+host+"\r\n",StringComparison.OrdinalIgnoreCase)>=0;
             string path=ok ? first[1].Split('?')[0] : "";
-            bool frame=path==route+"frame";
-            bool page=path==route;
-            byte[] body=frame ? current : page ? Encoding.UTF8.GetBytes(Viewer) : new byte[0];
-            string response="HTTP/1.1 "+(frame||page?"200 OK":"404 Not Found")+"\r\n"+
-                "Content-Type: "+(frame?"image/jpeg":"text/html; charset=utf-8")+"\r\n"+
+            string file=path.StartsWith(route,StringComparison.Ordinal) ? path.Substring(route.Length) : null;
+            byte[] body=null;
+            string type="text/html; charset=utf-8";
+            bool cors=false;
+            if(file=="frame") {body=current; type="image/jpeg";}
+            else if(file=="") body=media==null?Encoding.UTF8.GetBytes(Viewer):
+                File.ReadAllBytes(Path.Combine(Media.Root,"viewer.html"));
+            else if(file!=null && media!=null) {
+                body=media.Read(file);
+                type=file=="hls.min.js"?"application/javascript":file=="video.m3u8"?
+                     "application/vnd.apple.mpegurl":"video/mp2t";
+                cors=body!=null && file!="hls.min.js";
+            }
+            string code=body==null?"404 Not Found":"200 OK";
+            if(body==null || first[0]=="OPTIONS") body=new byte[0];
+            string response="HTTP/1.1 "+code+"\r\nContent-Type: "+type+"\r\n"+
                 "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"+
-                "Cross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\nContent-Length: "+body.Length+"\r\n\r\n";
+                (cors?"Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Range, Content-Type\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n":
+                      "Cross-Origin-Resource-Policy: same-origin\r\n")+
+                "Connection: close\r\nContent-Length: "+body.Length+"\r\n\r\n";
             if(stopped) return;
             var head=Encoding.ASCII.GetBytes(response);
             stream.Write(head,0,head.Length);
-            stream.Write(body,0,body.Length);
+            if(first[0]=="GET") stream.Write(body,0,body.Length);
         }
     }
 }

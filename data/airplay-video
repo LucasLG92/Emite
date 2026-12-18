@@ -3,6 +3,8 @@
 import http.client
 import ipaddress
 import math
+import os
+import queue
 import plistlib
 import select
 import socket
@@ -51,7 +53,28 @@ def reverse_channel(host, port, headers):
         conn.close()
 
 
-def play(host, port, url):
+def windows_commands(stream):
+    commands = queue.Queue()
+
+    def read():
+        while True:
+            line = stream.readline(32).strip()
+            commands.put(line)
+            if line != b"hls":
+                break
+
+    threading.Thread(target=read, daemon=True).start()
+
+    def poll(timeout):
+        try:
+            return commands.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    return poll
+
+
+def play(host, port, url, poll=None):
     session = str(uuid.uuid4()).upper()
     headers = {"User-Agent": "MediaControl/1.0", "X-Apple-Session-ID": session,
                "Connection": "keep-alive"}
@@ -102,8 +125,13 @@ def play(host, port, url):
         last_playing = time.monotonic()
         next_report = last_playing + 8
         while True:
-            if select.select([sys.stdin], [], [], 2)[0]:
-                if getattr(sys.stdin.buffer, "raw", sys.stdin.buffer).readline(32).strip() == b"hls" and url.endswith("/live.ts"):
+            command = None
+            if poll is not None:
+                command = poll(2)
+            elif select.select([sys.stdin], [], [], 2)[0]:
+                command = getattr(sys.stdin.buffer, "raw", sys.stdin.buffer).readline(32).strip()
+            if command is not None:
+                if command == b"hls" and url.endswith("/live.ts"):
                     raise PlaybackError(28)
                 break
             state = plistlib.loads(request("GET", "/playback-info"))
@@ -132,7 +160,7 @@ def play(host, port, url):
             events.close()
 
 
-def main():
+def main(command_factory=None):
     host = str(ipaddress.IPv4Address(sys.argv[1]))
     port = int(sys.argv[2])
     # Keep commands in the kernel pipe: select cannot see BufferedReader read-ahead.
@@ -142,18 +170,19 @@ def main():
     parts = urlsplit(url)
     if parts.scheme != "http" or not parts.path.endswith(("/video.m3u8", "/live.ts")):
         raise PlaybackError(24)
+    args = (command_factory(getattr(sys.stdin.buffer, "raw", sys.stdin.buffer)),) if command_factory else ()
     try:
-        play(host, port, url)
+        play(host, port, url, *args)
     except PlaybackError as error:
         if not url.endswith("/live.ts") or error.code not in (27, 28):
             raise
         print("PIZARRA_VIDEO_HLS", flush=True)
-        play(host, port, url.removesuffix("live.ts") + "video.m3u8")
+        play(host, port, url.removesuffix("live.ts") + "video.m3u8", *args)
 
 
 if __name__ == "__main__":
     try:
-        main()
+        main(windows_commands if os.name == "nt" else None)
     except PlaybackError as exc:
         sys.exit(exc.code)
     except KeyboardInterrupt:

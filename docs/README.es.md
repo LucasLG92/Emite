@@ -8,7 +8,7 @@
 
 Proyecta una ventana en la pizarra por **Miracast, Google Cast o AirPlay**. El alumnado puede seguir la clase en el navegador escaneando un QR, sin instalar nada. También puedes compartir solo por la red local si el aula no tiene pizarra.
 
-**[Windows 10/11 x64 · Versión preliminar](../windows/README.md#español)** · Comparte por enlace y QR sin audio. [Compilaciones de Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) · [Pruebas y paquetes de Arch](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml)
+**[Windows 10/11 x64 · Versión preliminar](../windows/README.md#español)** · Audio del sistema, QR, Google Cast, AirPlay de vídeo clásico y Miracast mediante Windows. [Compilaciones de Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) · [Pruebas y paquetes de Arch](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml)
 
 <p align="center"><img src="img/inicio.png" width="680" alt="Ventana de Emite con Compartir por enlace y Una ventana seleccionados, y el audio desactivado"></p>
 <p align="center"><sub>Captura real del modo de prueba con receptores simulados.</sub></p>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emite</title>
+<style>
+body{margin:0;background:#10232a;color:#a6f1dc;font:16px system-ui;display:grid;place-items:center;height:100dvh}
+video{width:100%;height:100%;position:absolute;object-fit:contain}
+p{z-index:1;pointer-events:none;background:#10232acc;padding:12px;border-radius:10px}
+</style>
+<video playsinline muted autoplay controls></video>
+<p>Emite · Connecting / Conectando</p>
+<script src="hls.min.js"></script>
+<script>
+const video = document.querySelector('video'), label = document.querySelector('p');
+let hls, retry;
+function wait(){
+  clearTimeout(retry);
+  label.hidden=false;
+  if(hls) {hls.destroy(); hls=null}
+  video.removeAttribute('src'); video.load();
+  retry=setTimeout(play,2000);
+}
+function play(){
+  if(window.Hls && Hls.isSupported()){
+    hls=new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,maxBufferLength:6});
+    hls.on(Hls.Events.ERROR,(_,error)=>{if(error.fatal)wait()});
+    hls.loadSource('video.m3u8'); hls.attachMedia(video);
+  }else if(video.canPlayType('application/vnd.apple.mpegurl')){
+    video.onerror=wait; video.src='video.m3u8';
+  }else label.textContent='HLS unavailable / HLS no disponible';
+}
+video.onplaying=()=>label.hidden=true;
+play();
+</script>
+</html>
