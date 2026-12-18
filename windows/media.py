@@ -29,7 +29,12 @@ class Loopback:
             if not dev["isLoopbackDevice"]:
                 raise RuntimeError("Not a loopback device")
             self.rate = int(dev["defaultSampleRate"])
-            self.channels = min(2, dev["maxInputChannels"])
+            # WASAPI loopback can reject stereo capture from a 5.1/7.1 endpoint.
+            # Preserve the endpoint layout and let the AAC resampler mix it down.
+            self.channels = int(dev["maxInputChannels"])
+            if self.channels < 1:
+                raise RuntimeError("No loopback channels")
+            av.AudioLayout(f"{self.channels}c")
             self.sample = bytes(self.channels * 2)
             self.remaining = b""
 
@@ -104,7 +109,7 @@ class Encoder:
         self.container.mux(self.video.encode(self.picture))
         if self.audio:
             rate = self.audio.rate
-            layout = "stereo" if self.audio.channels == 2 else "mono"
+            layout = f"{self.audio.channels}c"
             pcm = av.AudioFrame(format="s16", layout=layout, samples=rate // FPS)
             pcm.sample_rate = rate
             pcm.time_base = fractions.Fraction(1, rate)

@@ -21,9 +21,9 @@ class Tone:
 
     def read(self, muted):
         if muted:
-            return bytes(4410 * 4)
+            return bytes(4410 * 2 * self.channels)
         return array.array("h", (int(12000 * math.sin(n * math.tau * 440 / 44100))
-                                for n in range(4410) for _ in range(2))).tobytes()
+                                for n in range(4410) for _ in range(self.channels))).tobytes()
 
 
 def peak(path):
@@ -34,6 +34,12 @@ def peak(path):
 
 class MediaTests(unittest.TestCase):
     def test_video_audio_and_pause(self):
+        self.check_audio(2)
+
+    def test_surround_downmix_and_pause(self):
+        self.check_audio(8)
+
+    def check_audio(self, channels):
         codec = av.CodecContext.create("mjpeg", "w")
         codec.width, codec.height, codec.pix_fmt = 320, 240, "yuvj420p"
         image = av.VideoFrame(320, 240, "yuvj420p")
@@ -44,7 +50,9 @@ class MediaTests(unittest.TestCase):
             original = os.getcwd()
             os.chdir(folder)
             try:
-                encoder = media.Encoder(Tone())
+                tone = Tone()
+                tone.channels = channels
+                encoder = media.Encoder(tone)
                 for i in range(57):
                     encoder.push(jpeg, 20 <= i < 45)
                 self.assertIn("part", Path("video.m3u8").read_text())
@@ -53,6 +61,7 @@ class MediaTests(unittest.TestCase):
                 with av.open("part1.ts") as data:
                     self.assertEqual(data.streams.audio[0].codec_context.name, "aac")
                     self.assertEqual(data.streams.audio[0].rate, 48000)
+                    self.assertEqual(data.streams.audio[0].channels, 2)
                     self.assertEqual(data.streams.video[0].codec_context.name, "h264")
                     frames = list(data.decode(video=0))
                     self.assertEqual(len(frames), media.FPS)
@@ -88,6 +97,16 @@ class MediaTests(unittest.TestCase):
             self.assertFalse(any(capture.read(True)))
             callback(bytes([9])*40000,10000,None,None)
             self.assertFalse(any(capture.read(False)))
+            capture.close()
+
+    def test_native_surround_endpoint(self):
+        with patch.object(pyaudiowpatch, "PyAudio") as factory:
+            api = factory.return_value
+            api.get_default_wasapi_loopback.return_value = dict(isLoopbackDevice=True, index=2,
+                                                              defaultSampleRate=44100, maxInputChannels=8)
+            capture = media.Loopback()
+            self.assertEqual(api.open.call_args.kwargs["channels"], 8)
+            self.assertEqual(len(capture.read(True)), 4410 * 8 * 2)
             capture.close()
 
     def test_cast_load_and_stop(self):
