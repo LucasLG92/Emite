@@ -9,7 +9,7 @@ makedepends=(
   'avahi' 'glib2' 'gtk4' 'libadwaita' 'libnm' 'networkmanager' 'json-glib' 'libportal-gtk4'
   'libsoup3' 'protobuf-c' 'gstreamer' 'gst-rtsp-server' 'gst-plugins-base' 'xdg-desktop-portal'
 )
-checkdepends=('desktop-file-utils')
+checkdepends=('desktop-file-utils' 'python-gobject')
 source=('doubletake-0.6.0.tar.gz')
 sha256sums=('a1f878000075259ca467c7a49cad3968b31d99798ab6748164cc9beb3ed78928')
 

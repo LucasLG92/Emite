@@ -32,5 +32,5 @@ add_project_arguments([
 subdir('data')
 subdir('src')
 
-install_data('USO.md', install_dir: join_paths(datadir, 'doc', 'pizarra'))
+install_data('docs/USO.md', 'docs/guide.md', install_dir: join_paths(datadir, 'doc', 'pizarra'))
 install_data('COPYING', install_dir: join_paths(datadir, 'licenses', 'pizarra'))

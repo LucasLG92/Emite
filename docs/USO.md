@@ -1,7 +1,6 @@
-[Emite](README.es.md) · [English](docs/guide.md) / **Español**
+[Emite](README.es.md) · [English](guide.md) / **Español**
 
 # Guía de Emite
-
 
 Emite comparte una pantalla o una ventana desde CachyOS. Detecta receptores Miracast, Google Cast y AirPlay, y puede crear una invitación para ver la emisión en un navegador.
 

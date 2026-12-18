@@ -1,4 +1,4 @@
-[Emite](../README.md) · **English** / [Español](../USO.md)
+[Emite](../README.md) · **English** / [Español](USO.md)
 
 # Emite user guide
 

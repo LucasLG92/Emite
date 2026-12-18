@@ -1,6 +1,6 @@
-<p align="center"><a href="README.md">English</a> &nbsp; / &nbsp; <strong>Español</strong></p>
+<p align="center"><a href="../README.md">English</a> &nbsp; / &nbsp; <strong>Español</strong></p>
 
-<p align="center"><img src="docs/img/emite.svg" width="100%" alt="Emite comparte una ventana con la pizarra y el móvil"></p>
+<p align="center"><img src="img/emite.svg" width="100%" alt="Emite comparte una ventana con la pizarra y el móvil"></p>
 
 <p align="center"><a href="#instalación">Descargar 0.9.20</a> &nbsp; · &nbsp; <a href="USO.md">Guía de uso</a> &nbsp; · &nbsp; <a href="#compatibilidad">Compatibilidad</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Informar de un fallo</a></p>
 
@@ -8,7 +8,7 @@
 
 Proyecta una ventana en la pizarra por **Miracast, Google Cast o AirPlay**. El alumnado puede seguir la clase en el navegador escaneando un QR, sin instalar nada. También puedes compartir solo por la red local si el aula no tiene pizarra.
 
-<p align="center"><img src="docs/img/inicio.png" width="680" alt="Ventana de Emite con Compartir por enlace y Una ventana seleccionados, y el audio desactivado"></p>
+<p align="center"><img src="img/inicio.png" width="680" alt="Ventana de Emite con Compartir por enlace y Una ventana seleccionados, y el audio desactivado"></p>
 <p align="center"><sub>Captura real del modo de prueba con receptores simulados.</sub></p>
 
 ## Una clase con Emite
@@ -19,7 +19,7 @@ Proyecta una ventana en la pizarra por **Miracast, Google Cast o AirPlay**. El a
 
 ### Controles de aula
 
-<p align="center"><img src="docs/img/mini.png" width="570" alt="Barra mini: Zoom 2×, Congelar, Privacidad, Detener y volver a la ventana principal"></p>
+<p align="center"><img src="img/mini.png" width="570" alt="Barra mini: Zoom 2×, Congelar, Privacidad, Detener y volver a la ventana principal"></p>
 
 | Si necesitas… | Usa | Atajo en Emite |
 |---|---|---|
@@ -48,7 +48,7 @@ El enlace está pensado para **redes de confianza**, no para exponer el servidor
 
 Abre **Ajustes** con `Ctrl + ,`. El perfil **Docente** reduce las imágenes repetidas si el receptor lo permite. También hay perfiles de ahorro, vídeo, baja latencia y configuración manual. El diagnóstico muestra datos del proceso y del codificador cuando están disponibles.
 
-<p align="center"><img src="docs/img/ajustes.png" width="760" alt="Preferencias de vídeo, fotogramas, reconexión, batería y audio"></p>
+<p align="center"><img src="img/ajustes.png" width="760" alt="Preferencias de vídeo, fotogramas, reconexión, batería y audio"></p>
 
 Emite usa GTK 4, Libadwaita, PipeWire y GStreamer. Una pequeña política en Rust regula la cadencia y el bitrate. Puede utilizar VA-API, NVENC o codificación por software según el equipo y el formato negociado.
 
@@ -80,7 +80,7 @@ cd Emite/packaging/arch
 makepkg -s
 ```
 
-La [receta de compilación](packaging/arch/PKGBUILD) incluye las dependencias y ejecuta las pruebas. Para trabajar solo con el núcleo, desde la raíz del repositorio y con las dependencias instaladas:
+La [receta de compilación](../packaging/arch/PKGBUILD) incluye las dependencias y ejecuta las pruebas. Para trabajar solo con el núcleo, desde la raíz del repositorio y con las dependencias instaladas:
 
 ```bash
 meson setup build --prefix=/usr --buildtype=release
@@ -96,10 +96,10 @@ Si algo falla, indica la distribución, el escritorio, el protocolo y el modelo 
 
 ## Origen y licencias
 
-Emite es una adaptación independiente de [GNOME Network Displays 0.99.0](https://gitlab.gnome.org/GNOME/gnome-network-displays/-/commit/eba3ce5dada5f6065e77041c973e73e3c2886bfd). Conserva los avisos de autoría y la [licencia GPL](COPYING). No es una versión oficial del proyecto GNOME.
+Emite es una adaptación independiente de [GNOME Network Displays 0.99.0](https://gitlab.gnome.org/GNOME/gnome-network-displays/-/commit/eba3ce5dada5f6065e77041c973e73e3c2886bfd). Conserva los avisos de autoría y la [licencia GPL](../COPYING). No es una versión oficial del proyecto GNOME.
 
-- **AirPlay:** [Doubletake 0.6.0](https://github.com/omarroth/doubletake) con [cambios para Emite](data/doubletake-0.6.0-pizarra.patch). El [archivo fuente](packaging/arch/doubletake-0.6.0.tar.gz) incluye sus licencias.
-- **Reproducción web:** [hls.js](https://github.com/video-dev/hls.js) y [avisos de licencia](data/lan/LICENSE.hls.js).
+- **AirPlay:** [Doubletake 0.6.0](https://github.com/omarroth/doubletake) con [cambios para Emite](../data/doubletake-0.6.0-pizarra.patch). El [archivo fuente](../packaging/arch/doubletake-0.6.0.tar.gz) incluye sus licencias.
+- **Reproducción web:** [hls.js](https://github.com/video-dev/hls.js) y [avisos de licencia](../data/lan/LICENSE.hls.js).
 - Los nombres de productos y protocolos pertenecen a sus respectivos titulares.
 
-[Fuentes, atribuciones y licencias de terceros](THIRD_PARTY.md)
+[Fuentes, atribuciones y licencias de terceros](../third_party/README.md)

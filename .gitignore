@@ -1,0 +1,12 @@
+.flatpak
+.vscode
+_build
+builddir
+build
+/packaging/arch/src/
+/packaging/arch/pkg/
+*.pkg.tar.*
+*.log
+__pycache__/
+/Emite-*-fuentes.tar.gz
+/SHA256SUMS

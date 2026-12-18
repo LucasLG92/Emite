@@ -1,4 +1,4 @@
-<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="README.es.md">Español</a></p>
+<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="docs/README.es.md">Español</a></p>
 
 <p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite shares one window with a classroom display and a phone"></p>
 
@@ -101,4 +101,4 @@ Emite is an independent adaptation of [GNOME Network Displays 0.99.0](https://gi
 - Browser playback uses [hls.js](https://github.com/video-dev/hls.js). See the [license notices](data/lan/LICENSE.hls.js).
 - Product and protocol names belong to their respective owners.
 
-[Third-party sources, credits and licenses (Spanish)](THIRD_PARTY.md)
+[Third-party sources, credits and licenses (Spanish)](third_party/README.md)
