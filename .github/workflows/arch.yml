@@ -1,0 +1,44 @@
+name: Arch Linux
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 35
+    steps:
+      - name: Install build tools
+        run: |
+          pacman -Syu --noconfirm --needed git base-devel glib2-devel meson ninja go rust libfdk-aac qrencode avahi gtk4 libadwaita libnm networkmanager json-glib libportal-gtk4 libsoup3 protobuf-c gstreamer gst-rtsp-server gst-plugins-base xdg-desktop-portal desktop-file-utils python-gobject gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav noto-fonts
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build packages and run the complete Meson suite
+        shell: bash
+        run: |
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          cd packaging/arch
+          runuser -u builder -- env HOME=/home/builder makepkg --cleanbuild --check --noconfirm
+          test -f pizarra-[0-9]*-x86_64.pkg.tar.zst
+          test -f pizarra-miracast-helper-*-x86_64.pkg.tar.zst
+          sha256sum *.pkg.tar.zst > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arch-test-logs
+          path: packaging/arch/src/build/meson-logs/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Emite-Arch-x86_64
+          path: |
+            packaging/arch/*.pkg.tar.zst
+            packaging/arch/SHA256SUMS
+          if-no-files-found: error
