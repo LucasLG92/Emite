@@ -1,4 +1,7 @@
-# Emite
+[Emite](README.es.md) · [English](docs/guide.md) / **Español**
+
+# Guía de Emite
+
 
 Emite comparte una pantalla o una ventana desde CachyOS. Detecta receptores Miracast, Google Cast y AirPlay, y puede crear una invitación para ver la emisión en un navegador.
 
@@ -17,7 +20,7 @@ En algunas pizarras, Emite selecciona **AirPlay · Vídeo en directo**. Elige la
 
 ## Instalar en CachyOS
 
-Abre una terminal en la carpeta donde descargaste el paquete y ejecuta:
+Descarga y verifica el paquete siguiendo las [instrucciones de instalación](README.es.md#instalación). Para instalarlo desde la carpeta de descarga, ejecuta
 
 ```bash
 sudo pacman -U ./pizarra-0.9.20-1-x86_64.pkg.tar.zst

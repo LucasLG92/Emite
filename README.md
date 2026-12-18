@@ -1,84 +1,77 @@
-<p align="center">
-  <img src="docs/img/emite.svg" alt="Emite · Tu pantalla, en toda la clase. Linux y Wayland" width="100%">
-</p>
+<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="README.es.md">Español</a></p>
 
-<p align="center">
-  <a href="https://github.com/LucasLG92/Emite/releases"><strong>Descargar Emite</strong></a> ·
-  <a href="USO.md">Guía de uso</a> ·
-  <a href="#instalación">Instalación</a> ·
-  <a href="#compilar-desde-el-código-fuente">Compilar</a> ·
-  <a href="https://github.com/LucasLG92/Emite/issues">Informar de un problema</a>
-</p>
+<p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite shares one window with a classroom display and a phone"></p>
 
-# Emite
+<p align="center"><a href="#installation">Download 0.9.20</a> &nbsp; · &nbsp; <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp; <a href="#compatibility">Compatibility</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Report a bug</a></p>
 
-**Comparte una ventana de Linux con la pizarra y deja que el alumnado la siga en su navegador.** Emite es una aplicación de escritorio para Wayland. Permite proyectar en una pantalla compatible, abrir una emisión en la red local o combinar ambas opciones. Los espectadores no tienen que instalar una aplicación.
+# Emite · Screen sharing for Linux on Wayland
 
-<p align="center"><img src="docs/img/inicio.png" width="860" alt="Ventana de Emite con Compartir por enlace y Una ventana seleccionados, y el audio desactivado"></p>
-<p align="center"><sub>Captura real del modo de prueba con receptores simulados.</sub></p>
+Cast a single window to a classroom display over **Miracast, Google Cast or AirPlay**. Students can scan a QR code to follow along in their browsers without installing an app. No display in the room? Share directly over the local network.
 
-## Una clase con Emite
+<p align="center"><img src="docs/img/inicio.png" width="680" alt="Emite with link sharing and a single window selected, system audio off"></p>
+<p align="center"><sub>Emite in test mode with simulated receivers. The screenshots show the Spanish interface.</sub></p>
 
-1. **Elige el destino.** Selecciona una pizarra o un televisor cercano. Si solo necesitas el navegador, pulsa **Compartir por enlace**.
-2. **Elige la fuente.** Comparte una ventana para dejar el resto del escritorio fuera de la proyección. Activa el audio solo si quieres transmitir el sonido de todo el equipo. Confirma la selección en el portal de tu escritorio.
-3. **Invita a la clase.** Muestra el QR o comparte la dirección y el código de cuatro cifras. Puedes cerrar el acceso del alumnado sin detener la proyección principal.
+## Start a lesson
 
-### Una barra para explicar sin cambiar de ventana
+1. **Pick a destination.** Select a nearby display or choose **Compartir por enlace** for browser-only sharing.
+2. **Choose what to show.** Select one window to keep your notes off the board. Confirm the capture in your desktop portal. If you enable audio, listeners hear sound from the entire computer.
+3. **Invite the class.** Enable **Acceso para el alumnado** to show the QR code or share the address and four-digit PIN. You can close browser access while keeping the board live.
 
-<p align="center"><img src="docs/img/mini.png" width="570" alt="Barra mini: Zoom 2×, Congelar, Privacidad, Detener y volver a la ventana principal"></p>
+### Classroom controls
 
-| Si necesitas… | Usa | Atajo en Emite |
+<p align="center"><img src="docs/img/mini.png" width="570" alt="Compact toolbar with zoom, freeze, privacy, stop and restore controls"></p>
+
+| During a lesson | Control | Shortcut in Emite |
 |---|---|---|
-| Mostrar una línea de código más grande | **Zoom 2×** amplía el centro. Otro clic restaura la vista. | Clic en la rueda o `Ctrl + Mayús + Z` |
-| Dejar un ejercicio visible mientras preparas el siguiente | **Congelar** fija la última imagen disponible y silencia el audio. | `Ctrl + Mayús + F` |
-| Consultar información privada | **Privacidad** sustituye la imagen por una tarjeta neutra y silencia el audio. | `Ctrl + Mayús + P` |
-| Recuperar espacio en el escritorio | **Mini** deja los controles esenciales a mano. | `Ctrl + Mayús + M` |
-| Finalizar la sesión | **Detener** cierra la emisión. | `Ctrl + Mayús + S` |
+| Enlarge a formula | **Zoom 2×** magnifies the center. Click again to reset. | Middle-click or `Ctrl + Shift + Z` |
+| Leave an exercise on screen | **Congelar** freezes the frame and mutes audio. | `Ctrl + Shift + F` |
+| Hide the presentation | **Privacidad** shows a neutral card and mutes audio. | `Ctrl + Shift + P` |
+| Keep controls within reach | **Mini** opens the compact toolbar. | `Ctrl + Shift + M` |
+| End the session | **Detener** stops sharing. | `Ctrl + Shift + S` |
 
 > [!IMPORTANT]
-> Congelar y ocultar no bloquean el ordenador. El receptor puede seguir reproduciendo unos segundos de vídeo almacenado. **Comprueba la pantalla antes de abrir información sensible.** El clic central funciona sobre Emite o su barra mini, no sobre otras aplicaciones. Las funciones disponibles dependen del motor y del formato de captura.
+> Capture continues during a pause. Receivers may play buffered video for a few seconds. **Check the display before opening sensitive material.** Shortcuts work inside Emite and its mini toolbar. Available controls depend on the capture format and receiver.
 
-## Compatibilidad
+## Compatibility
 
-| Destino | Conexión y requisitos |
+| Destination | What you need |
 |---|---|
-| **Miracast** | Wi-Fi Direct con NetworkManager y adaptador compatible, o Miracast por red local cuando el receptor lo admite. |
-| **Google Cast** | Red local. Incluye alternativas de reproducción para receptores con formatos limitados. La duplicación de pestaña necesita Chrome. |
-| **AirPlay** | Red local y receptor compatible. La autenticación, el audio y los controles varían según el modelo. |
-| **Navegador** | Vídeo HLS por HTTP en la red local IPv4. El codificador de una invitación independiente se prepara al entrar el primer espectador. |
+| **Miracast** | A Wi-Fi Direct adapter managed by NetworkManager, or a receiver that supports Miracast over LAN. |
+| **Google Cast** | A shared local network. The tab mirroring fallback requires Google Chrome. |
+| **AirPlay** | A compatible receiver on the local network. Authentication, audio and controls vary by model. |
+| **Web browser** | An IPv4 LAN for HLS video over HTTP. In link-only mode, encoding starts when the first viewer connects. |
 
-El enlace está pensado para **redes de confianza**, no para exponer el servidor a Internet. El QR y el enlace dan acceso a la sesión: compártelos solo con los destinatarios previstos. La compatibilidad con receptores físicos debe comprobarse en cada entorno.
+Use a trusted network. Keep the link and QR code within the class and keep the server off the public internet. Test your display before the lesson.
 
 <details>
-<summary><strong>Perfiles, consumo y diagnóstico</strong></summary>
+<summary><strong>Video profiles, performance and diagnostics</strong></summary>
 
-Abre **Ajustes** con `Ctrl + ,`. El perfil **Docente** reduce las imágenes repetidas si el receptor lo permite. También hay perfiles de ahorro, vídeo, baja latencia y configuración manual. El diagnóstico muestra datos del proceso y del codificador cuando están disponibles.
+Open settings with `Ctrl + ,`. The **Docente** profile reduces repeated frames where supported. Other options include power saving, video, low latency and manual settings. Diagnostics show process and encoder data when available.
 
-<p align="center"><img src="docs/img/ajustes.png" width="760" alt="Preferencias de vídeo, fotogramas, reconexión, batería y audio"></p>
+<p align="center"><img src="docs/img/ajustes.png" width="760" alt="Video profile, frame rate, reconnection, battery and audio settings"></p>
 
-Emite usa GTK 4, Libadwaita, PipeWire y GStreamer. Una pequeña política en Rust regula la cadencia y el bitrate. Puede utilizar VA-API, NVENC o codificación por software según el equipo y el formato negociado.
+Emite uses GTK 4, Libadwaita, PipeWire and GStreamer. Rust code controls frame pacing and bitrate. Depending on the hardware and negotiated format, Emite can use VA-API, NVENC or software encoding.
 
 </details>
 
-## Instalación
+## Installation
 
-Los paquetes de esta versión están destinados a **Arch Linux y CachyOS x86_64**. El nombre del paquete y del ejecutable es `pizarra`; en el menú del escritorio aparece como **Emite**.
+**Arch Linux and CachyOS · x86_64 · Wayland**
 
-1. Abre [Versiones y descargas](https://github.com/LucasLG92/Emite/releases) y descarga el paquete principal y las sumas SHA-256.
-2. Desde la carpeta de descargas, verifica el archivo e instala el paquete:
+You need PipeWire and a desktop portal. Use `xdg-desktop-portal-kde` on Plasma or `xdg-desktop-portal-gnome` on GNOME.
+
+Save the [Emite 0.9.20 package](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/pizarra-0.9.20-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/SHA256SUMS) in the same folder. Open a terminal there and run
 
 ```bash
-sha256sum -c --ignore-missing SHA256SUMS
-sudo pacman -U ./pizarra-0.9.20-1-x86_64.pkg.tar.zst
+grep -F '  pizarra-0.9.20-1-x86_64.pkg.tar.zst' SHA256SUMS | sha256sum -c - &&
+  sudo pacman -U ./pizarra-0.9.20-1-x86_64.pkg.tar.zst
 ```
 
-3. Abre **Emite** desde el menú. En Plasma necesitas el portal de KDE y una sesión Wayland con PipeWire.
+Open **Emite** from the app menu or run `pizarra`. The optional [network helper](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/pizarra-miracast-helper-0.9.20-1-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/Emite-0.9.20-fuentes.tar.gz).
 
-El paquete `pizarra-miracast-helper` es **opcional**. Instálalo solo si necesitas las excepciones temporales de UFW. La edición pública no instala el asistente personalizado para una pizarra concreta. No desactives el cortafuegos para hacer pruebas.
+## Build
 
-## Compilar desde el código fuente
-
-En Arch o CachyOS, con `base-devel` y Git disponibles, ejecuta como usuario normal:
+On Arch Linux or CachyOS, install Git and `base-devel`, then run as a regular user.
 
 ```bash
 git clone https://github.com/LucasLG92/Emite.git
@@ -86,7 +79,7 @@ cd Emite/packaging/arch
 makepkg -s
 ```
 
-La [receta de compilación](packaging/arch/PKGBUILD) incluye las dependencias y ejecuta las pruebas. Para trabajar solo con el núcleo, desde la raíz del repositorio y con las dependencias instaladas:
+The [Arch package recipe](packaging/arch/PKGBUILD) lists dependencies and runs the tests. To build just the core with those dependencies installed, run these commands from the repository root.
 
 ```bash
 meson setup build --prefix=/usr --buildtype=release
@@ -94,17 +87,18 @@ meson compile -C build
 meson test -C build --print-errorlogs
 ```
 
-Este segundo método no empaqueta por sí solo el motor externo de AirPlay. Las pruebas usan fuentes sintéticas y conexiones locales; no sustituyen la validación en una pizarra real.
+The core build leaves out the external AirPlay engine. Tests use synthetic sources and local connections. Check hardware compatibility on a real receiver.
 
-## Contribuir
+## Contributing
 
-Si algo falla, indica la distribución, el escritorio, el protocolo y el modelo del receptor. Añade los pasos para reproducirlo y qué esperabas ver. **No adjuntes códigos de acceso, direcciones de red ni datos del alumnado.** Consulta la [guía de diagnóstico](USO.md) antes de compartir registros.
+Read the [troubleshooting guide](docs/guide.md#troubleshooting) before [opening an issue](https://github.com/LucasLG92/Emite/issues). Include your distribution, desktop, protocol, receiver model, steps and expected result. Remove access codes, network addresses and student information from logs and screenshots.
 
-## Origen y licencias
+## Credits and licensing
 
-Emite es una adaptación independiente de [GNOME Network Displays 0.99.0](https://gitlab.gnome.org/GNOME/gnome-network-displays/-/commit/eba3ce5dada5f6065e77041c973e73e3c2886bfd). Conserva los avisos de autoría y la [licencia GPL](COPYING). No es una versión oficial del proyecto GNOME.
+Emite is an independent adaptation of [GNOME Network Displays 0.99.0](https://gitlab.gnome.org/GNOME/gnome-network-displays/-/commit/eba3ce5dada5f6065e77041c973e73e3c2886bfd). It retains the original author notices and [GPL license](COPYING). It is unaffiliated with the GNOME project.
 
-- **AirPlay:** [Doubletake 0.6.0](https://github.com/omarroth/doubletake) con [cambios para Emite](data/doubletake-0.6.0-pizarra.patch). El [archivo fuente](packaging/arch/doubletake-0.6.0.tar.gz) incluye sus licencias.
-- **Reproducción web:** [hls.js](https://github.com/video-dev/hls.js) y [avisos de licencia](data/lan/LICENSE.hls.js).
-- Los nombres de productos y protocolos pertenecen a sus respectivos titulares.
-[Fuentes, atribuciones y licencias de terceros](THIRD_PARTY.md)
+- AirPlay uses [Doubletake 0.6.0](https://github.com/omarroth/doubletake) with [Emite patches](data/doubletake-0.6.0-pizarra.patch). Its licenses are in the [source archive](packaging/arch/doubletake-0.6.0.tar.gz).
+- Browser playback uses [hls.js](https://github.com/video-dev/hls.js). See the [license notices](data/lan/LICENSE.hls.js).
+- Product and protocol names belong to their respective owners.
+
+[Third-party sources, credits and licenses (Spanish)](THIRD_PARTY.md)
