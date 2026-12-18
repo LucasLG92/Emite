@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 444" width="1440" height="444" role="img" aria-labelledby="t d">
-<title id="t">Emite · Linux screen sharing</title><desc id="d">A laptop shares one window with a classroom display and a phone.</desc>
+<title id="t">Emite · Screen sharing for Windows and Arch Linux</title><desc id="d">A laptop shares one window with a classroom display and a phone.</desc>
 <defs>
 <linearGradient id="bg" x2="1" y2=".6"><stop stop-color="#111316"/><stop offset="1" stop-color="#142b2d"/></linearGradient>
 <linearGradient id="sl" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#255453"/><stop offset="1" stop-color="#142c30"/></linearGradient>
@@ -8,12 +8,15 @@
 </defs>
 <rect width="1440" height="444" rx="26" fill="url(#bg)"/><rect x="688" width="732" height="444" fill="url(#dots)"/>
 <g fill="none" stroke="#76e8ca" opacity=".18"><circle cx="1098" cy="224" r="180"/><circle cx="1098" cy="224" r="225"/><circle cx="1098" cy="224" r="273"/></g>
-<g font-family="Noto Sans, sans-serif"><g transform="translate(76 60)"><rect width="50" height="39" rx="8" stroke="#75efd1" stroke-width="4" fill="none"/><path d="M14 26l11-11 11 11M25 16v33m-12 0h24" fill="none" stroke="#75efd1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
-<text x="151" y="91" font-size="19" letter-spacing="4" font-weight="bold" fill="#9cf3de">LINUX  /  WAYLAND</text>
-<text x="64" y="225" fill="#f6f8f7" font-size="138" font-weight="900" letter-spacing="-8">Emite</text>
+<g font-family="Inter, Segoe UI, Arial, sans-serif"><g transform="translate(76 60)"><rect width="50" height="39" rx="8" stroke="#75efd1" stroke-width="4" fill="none"/><path d="M14 26l11-11 11 11M25 16v33m-12 0h24" fill="none" stroke="#75efd1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="151" y="91" font-size="19" letter-spacing="3.5" font-weight="bold" fill="#9cf3de">WINDOWS   /   ARCH LINUX</text>
+<text x="64" y="230" fill="#f6f8f7" font-size="146" font-weight="900" font-family="Arial Black, Segoe UI, sans-serif" letter-spacing="-4">Emite</text>
 <text x="75" y="297" fill="#ebf1ef" font-size="38" font-weight="bold">One screen. The whole class.</text>
-<text x="77" y="364" fill="#b0c9c5" font-size="23">Miracast  ·  Google Cast  ·  AirPlay  ·  Local link</text></g>
+<text x="77" y="363" fill="#b0c9c5" font-size="24">Miracast  ·  Google Cast  ·  AirPlay  ·  QR link</text></g>
+<g fill="none" stroke="#8aefd4" stroke-width="5" stroke-linecap="round">
+<path d="M804 103v8m13-18v27m13-36v46m13-38v30m13-20v9" transform="translate(-40 -26)"/>
+</g>
 <g stroke-linejoin="round"><rect x="931" y="69" width="388" height="233" rx="23" fill="#10181d" stroke="#b1dbd6" stroke-width="3"/><rect x="947" y="85" width="356" height="198" rx="11" fill="url(#sl)"/><path d="M1102 302v29h-40v9h120v-9h-38v-29" fill="#b1dbd6"/><use href="#code" transform="translate(1029 142)"/>
 <rect x="1210" y="210" rx="18" width="106" height="178" fill="#10181d" stroke="#8aefd4" stroke-width="3"/><rect x="1220" y="227" width="86" height="138" rx="7" fill="url(#sl)"/><use href="#code" transform="translate(1233 281) scale(.34)"/><path d="M1250 377h24" stroke="#8aefd4" stroke-width="4" stroke-linecap="round"/>
 <rect x="731" y="223" width="266" height="153" rx="15" fill="#121b20" stroke="#e2edea" stroke-width="3"/><rect x="744" y="236" width="240" height="126" rx="6" fill="url(#sl)"/><use href="#code" transform="translate(791 265) scale(.82)"/><path d="M701 374h326l-14 15H716z" fill="#e2edea"/>
-<g stroke="#88f6d6" stroke-width="6" stroke-linecap="round" fill="none"><path d="M809 181a60 60 0 0 1 60-60m-37 60a37 37 0 0 1 37-37"/><circle cx="865" cy="177" r="5" fill="#88f6d6"/></g></g></svg>
+<g stroke="#88f6d6" stroke-width="6" stroke-linecap="round" fill="none"><path d="M805 197a65 65 0 0 1 65-65m-40 65a40 40 0 0 1 40-40"/><circle cx="866" cy="193" r="5" fill="#88f6d6"/></g></g></svg>

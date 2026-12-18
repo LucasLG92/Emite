@@ -1,0 +1,88 @@
+name: Publish release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/releases/v*.md']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: emite-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      arch: ${{ steps.builds.outputs.arch }}
+      windows: ${{ steps.builds.outputs.windows }}
+    steps:
+      - name: Require successful Windows and Arch builds of this exact commit
+        id: builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for workflow in arch windows; do
+            while true; do
+              run=$(gh run list --workflow "$workflow.yml" --commit "$GITHUB_SHA" --branch main --event push --limit 1 --json databaseId,status,conclusion)
+              if [[ $(jq -r '.[0].status' <<< "$run") == completed ]]; then
+                jq -e '.[0].conclusion == "success"' <<< "$run" >/dev/null
+                echo "$workflow=$(jq -r '.[0].databaseId' <<< "$run")" >> "$GITHUB_OUTPUT"
+                break
+              fi
+              sleep 15
+            done
+          done
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check packages and assemble downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH_RUN: ${{ needs.verify.outputs.arch }}
+          WINDOWS_RUN: ${{ needs.verify.outputs.windows }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fq "version: '$version'" meson.build
+          test -s ".github/releases/v$version.md"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir out
+          gh run download "$ARCH_RUN" -n Emite-Arch-x86_64 -D arch
+          (cd arch && sha256sum --check SHA256SUMS)
+          cp arch/pizarra-"$version"-*-x86_64.pkg.tar.zst out/
+          cp arch/pizarra-miracast-helper-"$version"-*-x86_64.pkg.tar.zst out/
+          gh run download "$WINDOWS_RUN" -n Emite-Windows-x64 -D Emite
+          test -s Emite/Emite.exe
+          test -s Emite/runtime/python.exe
+          test -s Emite/QRCoder.dll
+          zip -qr "out/Emite-$version-Windows-x64.zip" Emite
+          unzip -tq "out/Emite-$version-Windows-x64.zip"
+          git archive --prefix="Emite-$version/" --format=tar.gz -o "out/Emite-$version-source.tar.gz" "$GITHUB_SHA"
+          (cd out && sha256sum *.zip *.tar.gz *.pkg.tar.zst > SHA256SUMS && sha256sum --check SHA256SUMS)
+      - name: Publish binaries and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --latest \
+            --title "Emite $VERSION · Windows & Arch Linux" \
+            --notes-file ".github/releases/v$VERSION.md"

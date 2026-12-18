@@ -1,8 +1,8 @@
 <p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="docs/README.es.md">Español</a></p>
 
-<p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite shares one window with a classroom display and a phone"></p>
+<p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite for Windows and Arch Linux · Share a window with a classroom display and a phone"></p>
 
-<p align="center"><a href="#installation">Arch Linux 0.9.20</a> &nbsp; · &nbsp; <a href="windows/README.md#english">Windows x64</a> &nbsp; · &nbsp; <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp; <a href="#compatibility">Compatibility</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/issues">Report a bug</a></p>
+<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip"><strong>Download Windows x64</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst"><strong>Download Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Release notes</a></p>
 
 # Emite · Screen sharing for Linux and Windows
 
@@ -11,9 +11,11 @@ Cast a single window to a classroom display over **Miracast, Google Cast or AirP
 | [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
 |:---:|:---:|
 | ![Emite on Arch with simulated receivers](docs/img/inicio.png) | ![Emite on Windows with One window selected and system audio off](docs/img/windows-en.png) |
-| [Packages and tests](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml) | [Portable ZIP and tests](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml) |
+| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst) | [**Download · ZIP**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
-**New on Windows** · Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
+[Verify downloads with SHA-256](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [Source code](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-source.tar.gz) · [Linux guide](docs/guide.md)
+
+**Windows** · Extract the entire ZIP and open `Emite.exe`. Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
 
 ## Start a lesson on Linux
 
@@ -64,14 +66,14 @@ Emite uses GTK 4, Libadwaita, PipeWire and GStreamer. Rust code controls frame p
 
 You need PipeWire and a desktop portal. Use `xdg-desktop-portal-kde` on Plasma or `xdg-desktop-portal-gnome` on GNOME.
 
-Save the [Emite 0.9.20 package](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/pizarra-0.9.20-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/SHA256SUMS) in the same folder. Open a terminal there and run
+Save the [Emite 0.9.20 package](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) in the same folder. Open a terminal there and run
 
 ```bash
 grep -F '  pizarra-0.9.20-1-x86_64.pkg.tar.zst' SHA256SUMS | sha256sum -c - &&
   sudo pacman -U ./pizarra-0.9.20-1-x86_64.pkg.tar.zst
 ```
 
-Open **Emite** from the app menu or run `pizarra`. The optional [network helper](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/pizarra-miracast-helper-0.9.20-1-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://raw.githubusercontent.com/LucasLG92/Emite/857003c17531dc9de69dd2473602d229c1b27b3b/Emite-0.9.20-fuentes.tar.gz).
+Open **Emite** from the app menu or run `pizarra`. The optional [network helper](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-miracast-helper-0.9.20-1-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-source.tar.gz).
 
 ## Build
 
