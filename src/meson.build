@@ -84,7 +84,7 @@ gnome_nd_common_deps += cc_deps
 sharing_sources = gnome.gdbus_codegen(
   'nd-sharing',
   sources: 'app/sharing.xml',
-  interface_prefix: 'local.pizarra.Pizarra.',
+  interface_prefix: 'local.emite.Emite.',
   namespace: 'Nd',
 )
 
@@ -109,8 +109,8 @@ test('Cadencia y contenido', executable('test-pacing',
   ['tests/test-pacing.c', 'nd-video-stats.c', 'nd-scale-cache.c', pacing],
   dependencies: dependency('gstreamer-app-1.0')))
 
-executable('pizarra', pacing,
-  ['app/main.c', 'app/nd-sink-list-model.c', 'app/nd-window.c'] + gnome_nd_common_sources + pizarra_lan_resources + sharing_sources,
+executable('emite', pacing,
+  ['app/main.c', 'app/nd-sink-list-model.c', 'app/nd-window.c'] + gnome_nd_common_sources + emite_lan_resources + sharing_sources,
   dependencies: gnome_nd_common_deps,
   install: true,
   link_with: [wfd_server, cc_cast_channel],

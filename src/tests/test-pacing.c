@@ -64,7 +64,7 @@ check_encoder_stats_binding (void)
   g_autoptr(NdVideoStats) stats = nd_video_stats_new ();
   nd_video_stats_bind (source, stats);
   nd_video_stats_watch (encoder, source);
-  g_assert_true (g_object_get_data (G_OBJECT (encoder), "pizarra-video-stats") == stats);
+  g_assert_true (g_object_get_data (G_OBJECT (encoder), "emite-video-stats") == stats);
   g_autoptr(NdVideoStats) retained = nd_video_stats_dup_for_encoder (encoder);
   g_assert_true (retained == stats);
   g_clear_object (&source);

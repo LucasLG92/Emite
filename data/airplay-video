@@ -120,7 +120,7 @@ def play(host, port, url, poll=None):
             "uuid": session, "X-Apple-Session-ID": session, "rate": 1.0,
         }, fmt=plistlib.FMT_BINARY))
         started = True
-        print("PIZARRA_VIDEO_ACCEPTED", flush=True)
+        print("EMITE_VIDEO_ACCEPTED", flush=True)
         playing = False
         last_playing = time.monotonic()
         next_report = last_playing + 8
@@ -143,9 +143,9 @@ def play(host, port, url, poll=None):
                     position = state.get("position")
                     if (isinstance(duration, (int, float)) and isinstance(position, (int, float))
                             and math.isfinite(duration) and 0 <= position <= duration <= 120):
-                        print(f"PIZARRA_VIDEO_BUFFER {round(1000 * (duration - position))}", flush=True)
+                        print(f"EMITE_VIDEO_BUFFER {round(1000 * (duration - position))}", flush=True)
                 if not playing:
-                    print("PIZARRA_VIDEO_PLAYING", flush=True)
+                    print("EMITE_VIDEO_PLAYING", flush=True)
                     playing = True
             elif time.monotonic() - last_playing >= (12 if url.endswith("/live.ts") and not playing else 25):
                 raise PlaybackError(26 if playing else 27)
@@ -176,7 +176,7 @@ def main(command_factory=None):
     except PlaybackError as error:
         if not url.endswith("/live.ts") or error.code not in (27, 28):
             raise
-        print("PIZARRA_VIDEO_HLS", flush=True)
+        print("EMITE_VIDEO_HLS", flush=True)
         play(host, port, url.removesuffix("live.ts") + "video.m3u8", *args)
 
 

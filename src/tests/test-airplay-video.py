@@ -96,16 +96,16 @@ class AirPlayTests(unittest.TestCase):
                     process.kill()
                     process.communicate()
         self.assertEqual(process.returncode, 0, stderr.decode())
-        self.assertIn(b"PIZARRA_VIDEO_ACCEPTED", stdout)
+        self.assertIn(b"EMITE_VIDEO_ACCEPTED", stdout)
         self.assertTrue(self.receiver.started and self.receiver.stopped)
 
     def test_persistent_session_and_stop(self):
-        self.assertEqual(self.play(), ["PIZARRA_VIDEO_ACCEPTED", "PIZARRA_VIDEO_PLAYING"])
+        self.assertEqual(self.play(), ["EMITE_VIDEO_ACCEPTED", "EMITE_VIDEO_PLAYING"])
         self.assertTrue(self.receiver.started and self.receiver.stopped)
 
     def test_http_success_alone_does_not_indicate_playback(self):
         self.receiver.playing = False
-        self.assertEqual(self.play(), ["PIZARRA_VIDEO_ACCEPTED"])
+        self.assertEqual(self.play(), ["EMITE_VIDEO_ACCEPTED"])
         self.assertTrue(self.receiver.stopped)
 
     def test_continuous_video_falls_back_after_player_fails_to_start(self):

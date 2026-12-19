@@ -26,8 +26,17 @@ jobs:
           chown -R builder:builder "$GITHUB_WORKSPACE"
           cd packaging/arch
           runuser -u builder -- env HOME=/home/builder makepkg --cleanbuild --check --noconfirm
-          test -f pizarra-[0-9]*-x86_64.pkg.tar.zst
-          test -f pizarra-miracast-helper-*-x86_64.pkg.tar.zst
+          test -f emite-[0-9]*-x86_64.pkg.tar.zst
+          test -f emite-network-helper-*-x86_64.pkg.tar.zst
+          bsdtar -tf emite-[0-9]*-x86_64.pkg.tar.zst > app-files
+          bsdtar -tf emite-network-helper-*-x86_64.pkg.tar.zst > helper-files
+          grep -Fx usr/bin/emite app-files
+          grep -Fx usr/share/applications/local.emite.Emite.desktop app-files
+          grep -Fx usr/lib/emite/doubletake app-files
+          for action in lan-firewall airplay-firewall; do
+            grep -Fx "usr/lib/emite/$action" helper-files
+            grep -Fx "usr/share/polkit-1/actions/local.emite.$action.policy" helper-files
+          done
           sha256sum *.pkg.tar.zst > SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
@@ -42,3 +51,33 @@ jobs:
             packaging/arch/*.pkg.tar.zst
             packaging/arch/SHA256SUMS
           if-no-files-found: error
+
+  publish-revision:
+    needs: arch
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'arch-release:')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Emite-Arch-x86_64
+          path: packages
+      - name: Add an Arch packaging revision without replacing previous downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          rev=$(sed -n 's/^pkgrel=//p' packaging/arch/PKGBUILD)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$rev" =~ ^[0-9]+$ ]]
+          gh release view "v$version" >/dev/null
+          cd packages
+          sha256sum --check SHA256SUMS
+          base="emite-$version-$rev"
+          git archive --prefix="$base/" -o "$base-source.tar.gz" "$GITHUB_SHA"
+          sha256sum "$base-x86_64.pkg.tar.zst" "emite-network-helper-$version-$rev-x86_64.pkg.tar.zst" "$base-source.tar.gz" > "$base-SHA256SUMS"
+          gh release upload "v$version" *.pkg.tar.zst "$base-source.tar.gz" "$base-SHA256SUMS"

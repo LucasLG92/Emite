@@ -6,12 +6,12 @@ export LC_ALL=C
 readonly peer=$1 pid=$2
 [[ $peer =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && $pid =~ ^[1-9][0-9]*$ ]] || exit 2
 
-pizarra_running() {
+emite_running() {
     [[ $(/usr/bin/stat -c %u -- "/proc/$pid") == "$PKEXEC_UID" ]] &&
-        [[ $(<"/proc/$pid/comm") == pizarra ]]
+        [[ $(<"/proc/$pid/comm") == emite ]]
 }
 
-pizarra_running || exit 2
+emite_running || exit 2
 if ! /usr/bin/iptables --wait 3 -S ufw-before-input >/dev/null 2>&1; then
     printf 'NO_UFW\n'
     exit 0
@@ -48,10 +48,10 @@ wait_open() {
 }
 
 wait_open 0.01
-while pizarra_running; do
+while emite_running; do
     expiry=$(/usr/bin/date -u -d '+120 seconds' '+%Y-%m-%dT%H:%M:%S')
     next_rule=(-i "$interface" -s "$peer" -d "$address" -p udp --dport 60000:60010
-               -m time --datestop "$expiry" -m comment --comment "pizarra-airplay-$pid-$$" -j ACCEPT)
+               -m time --datestop "$expiry" -m comment --comment "emite-airplay-$pid-$$" -j ACCEPT)
     /usr/bin/iptables --wait 3 -I ufw-before-input 1 "${next_rule[@]}" || exit 3
     if (( ${#rule[@]} )); then
         /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" || exit 3

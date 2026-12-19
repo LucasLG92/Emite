@@ -68,8 +68,8 @@ jobs:
           mkdir out
           gh run download "$ARCH_RUN" -n Emite-Arch-x86_64 -D arch
           (cd arch && sha256sum --check SHA256SUMS)
-          cp arch/pizarra-"$version"-*-x86_64.pkg.tar.zst out/
-          cp arch/pizarra-miracast-helper-"$version"-*-x86_64.pkg.tar.zst out/
+          cp arch/emite-"$version"-*-x86_64.pkg.tar.zst out/
+          cp arch/emite-network-helper-"$version"-*-x86_64.pkg.tar.zst out/
           gh run download "$WINDOWS_RUN" -n Emite-Windows-x64 -D Emite
           test -s Emite/Emite.exe
           test -s Emite/runtime/python.exe

@@ -43,7 +43,7 @@ void
 nd_video_stats_bind (GstElement *source, NdVideoStats *stats)
 {
   if (stats)
-    g_object_set_data_full (G_OBJECT (source), "pizarra-video-stats",
+    g_object_set_data_full (G_OBJECT (source), "emite-video-stats",
                             nd_video_stats_ref (stats), (GDestroyNotify) nd_video_stats_unref);
 }
 
@@ -56,7 +56,7 @@ stats_dup (gpointer data, gpointer user_data)
 NdVideoStats *
 nd_video_stats_dup_for_encoder (GstElement *encoder)
 {
-  return encoder ? g_object_dup_data (G_OBJECT (encoder), "pizarra-video-stats", stats_dup, NULL) : NULL;
+  return encoder ? g_object_dup_data (G_OBJECT (encoder), "emite-video-stats", stats_dup, NULL) : NULL;
 }
 
 static GstPadProbeReturn

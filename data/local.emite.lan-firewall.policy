@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
   "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <action id="local.pizarra.lan-firewall">
+  <action id="local.emite.lan-firewall">
     <description>Allow local streaming from Emite</description>
     <description xml:lang="es">Permitir una emisión de Emite en la red local</description>
     <message>Authentication is required to allow Emite's stream on this local network</message>
@@ -13,6 +13,6 @@
       <allow_inactive>no</allow_inactive>
       <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/pizarra/lan-firewall</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/emite/lan-firewall</annotate>
   </action>
 </policyconfig>

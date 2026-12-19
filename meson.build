@@ -1,4 +1,4 @@
-project('pizarra', 'c',
+project('emite', 'c',
   version: '0.9.20',
   meson_version: '>= 0.59.0',
 )
@@ -32,5 +32,5 @@ add_project_arguments([
 subdir('data')
 subdir('src')
 
-install_data('docs/USO.md', 'docs/guide.md', install_dir: join_paths(datadir, 'doc', 'pizarra'))
-install_data('COPYING', install_dir: join_paths(datadir, 'licenses', 'pizarra'))
+install_data('docs/USO.md', 'docs/guide.md', install_dir: join_paths(datadir, 'doc', 'emite'))
+install_data('COPYING', install_dir: join_paths(datadir, 'licenses', 'emite'))

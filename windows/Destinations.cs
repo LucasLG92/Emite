@@ -282,8 +282,8 @@ namespace Emite {
                 case "STARTING": details.Text=T("Preparing video…","Preparando vídeo…");break;
                 case "READY": details.Text=mode==1 || mode==2?
                     T("Video ready. Waiting for the receiver…","Vídeo listo. Esperando al receptor…"):T("Web video ready","Vídeo web listo");break;
-                case "PIZARRA_VIDEO_ACCEPTED":details.Text=T("AirPlay accepted. Waiting for playback…","AirPlay aceptado. Esperando reproducción…");break;
-                case "PIZARRA_VIDEO_PLAYING":case "CAST_PLAYING": details.Text=T("Receiver reports playback","El receptor confirma reproducción");break;
+                case "EMITE_VIDEO_ACCEPTED":details.Text=T("AirPlay accepted. Waiting for playback…","AirPlay aceptado. Esperando reproducción…");break;
+                case "EMITE_VIDEO_PLAYING":case "CAST_PLAYING": details.Text=T("Receiver reports playback","El receptor confirma reproducción");break;
                 case "BUSY":case "PAIRING":case "RECEIVER_ERROR":case "NO_AUDIO":case "MEDIA_ERROR":
                     Stop();
                     MessageBox.Show(this,state=="BUSY"?T("Receiver in use.","Receptor ocupado."):

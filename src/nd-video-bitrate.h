@@ -11,37 +11,37 @@
 static inline void
 nd_video_bitrate_set (GObject *object, guint kbps)
 {
-  g_object_set_data (object, "pizarra-video-bitrate", GUINT_TO_POINTER (kbps));
+  g_object_set_data (object, "emite-video-bitrate", GUINT_TO_POINTER (kbps));
 }
 
 static inline guint
 nd_video_bitrate_get (GObject *object)
 {
-  guint kbps = GPOINTER_TO_UINT (g_object_get_data (object, "pizarra-video-bitrate"));
+  guint kbps = GPOINTER_TO_UINT (g_object_get_data (object, "emite-video-bitrate"));
   return kbps ? kbps : ND_VIDEO_BITRATE_DEFAULT;
 }
 
 static inline void
 nd_video_bitrate_set_automatic (GObject *object, gboolean automatic)
 {
-  g_object_set_data (object, "pizarra-video-bitrate-auto", GINT_TO_POINTER (automatic));
+  g_object_set_data (object, "emite-video-bitrate-auto", GINT_TO_POINTER (automatic));
 }
 
 static inline gboolean
 nd_video_bitrate_is_automatic (GObject *object)
 {
-  return GPOINTER_TO_INT (g_object_get_data (object, "pizarra-video-bitrate-auto"));
+  return GPOINTER_TO_INT (g_object_get_data (object, "emite-video-bitrate-auto"));
 }
 
 static inline void
 nd_video_bitrate_set_ceiling (GObject *object, guint kbps)
 {
-  g_object_set_data (object, "pizarra-video-bitrate-ceiling", GUINT_TO_POINTER (kbps));
+  g_object_set_data (object, "emite-video-bitrate-ceiling", GUINT_TO_POINTER (kbps));
 }
 
 static inline guint
 nd_video_bitrate_get_ceiling (GObject *object)
 {
-  guint kbps = GPOINTER_TO_UINT (g_object_get_data (object, "pizarra-video-bitrate-ceiling"));
+  guint kbps = GPOINTER_TO_UINT (g_object_get_data (object, "emite-video-bitrate-ceiling"));
   return kbps ? kbps : ND_VIDEO_BITRATE_AUTO_MAX;
 }

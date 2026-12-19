@@ -1,7 +1,7 @@
-pkgbase=pizarra
-pkgname=('pizarra' 'pizarra-miracast-helper')
+pkgbase=emite
+pkgname=('emite' 'emite-network-helper')
 pkgver=0.9.20
-pkgrel=1
+pkgrel=2
 arch=('x86_64')
 license=('GPL-3.0-or-later')
 makedepends=(
@@ -14,7 +14,7 @@ source=('doubletake-0.6.0.tar.gz')
 sha256sums=('a1f878000075259ca467c7a49cad3968b31d99798ab6748164cc9beb3ed78928')
 
 prepare() {
-  patch -d "$srcdir/doubletake-0.6.0" -p1 -i "$startdir/../../data/doubletake-0.6.0-pizarra.patch"
+  patch -d "$srcdir/doubletake-0.6.0" -p1 -i "$startdir/../../data/doubletake-0.6.0-emite-airplay.patch"
 }
 
 build() {
@@ -22,15 +22,18 @@ build() {
   meson compile -C "$srcdir/build"
   cd "$srcdir/doubletake-0.6.0"
   CGO_ENABLED=1 go build -trimpath -tags 'gstreamer_cgo fdk_aac' \
-    -ldflags '-s -w -X doubletake/internal/version.Version=v0.6.0-pizarra.8 -X doubletake/internal/version.Commit=be27776beb05' \
-    -o "$srcdir/pizarra-doubletake" ./cmd/doubletake
+    -ldflags '-s -w -X doubletake/internal/version.Version=v0.6.0-emite.8 -X doubletake/internal/version.Commit=be27776beb05' \
+    -o "$srcdir/emite-doubletake" ./cmd/doubletake
 }
 
 check() {
   meson test -C "$srcdir/build" --print-errorlogs
 }
 
-package_pizarra() {
+package_emite() {
+  provides=("pizarra=$pkgver")
+  conflicts=('pizarra')
+  replaces=('pizarra')
   pkgdesc='Proyecta en pizarras y televisores por Miracast, Google Cast, AirPlay y HLS'
   license+=('LGPL-3.0-or-later' 'Apache-2.0' 'LGPL-2.1-or-later')
   depends=(
@@ -49,22 +52,25 @@ package_pizarra() {
     'xdg-desktop-portal-kde: selector de pantalla en KDE Plasma'
     'xdg-desktop-portal-gnome: selector de pantalla en GNOME'
     'wpa_supplicant: Wi-Fi Direct con NetworkManager'
-    'pizarra-miracast-helper: acceso temporal a las emisiones locales con UFW'
+    'emite-network-helper: acceso temporal a las emisiones locales con UFW'
   )
   DESTDIR="$pkgdir" meson install -C "$srcdir/build" --no-rebuild
-  install -Dm644 -t "$pkgdir/usr/share/licenses/pizarra" "$startdir"/../../LICENSES/*.txt
-  install -Dm755 "$srcdir/pizarra-doubletake" "$pkgdir/usr/lib/pizarra/doubletake"
-  install -Dm644 "$srcdir/doubletake-0.6.0/LICENSE" "$pkgdir/usr/share/licenses/pizarra/Doubletake-LGPL"
-  install -Dm644 "$srcdir/doubletake-0.6.0/COPYING.GPL" "$pkgdir/usr/share/licenses/pizarra/Doubletake-GPL"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/emite" "$startdir"/../../LICENSES/*.txt
+  install -Dm755 "$srcdir/emite-doubletake" "$pkgdir/usr/lib/emite/doubletake"
+  install -Dm644 "$srcdir/doubletake-0.6.0/LICENSE" "$pkgdir/usr/share/licenses/emite/Doubletake-LGPL"
+  install -Dm644 "$srcdir/doubletake-0.6.0/COPYING.GPL" "$pkgdir/usr/share/licenses/emite/Doubletake-GPL"
 }
 
-package_pizarra-miracast-helper() {
+package_emite-network-helper() {
+  provides=("pizarra-miracast-helper=$pkgver")
+  conflicts=('pizarra-miracast-helper')
+  replaces=('pizarra-miracast-helper')
   pkgdesc='Asistente autorizado de red para Emite'
   depends=('bash' 'coreutils' 'gawk' 'grep' 'iproute2' 'iptables' 'iw' 'networkmanager' 'polkit' 'util-linux' 'wpa_supplicant')
-  install -Dm755 "$startdir/../../data/lan-firewall" "$pkgdir/usr/lib/pizarra/lan-firewall"
-  install -Dm644 "$startdir/../../data/local.pizarra.lan-firewall.policy" \
-    "$pkgdir/usr/share/polkit-1/actions/local.pizarra.lan-firewall.policy"
-  install -Dm755 "$startdir/../../data/airplay-firewall" "$pkgdir/usr/lib/pizarra/airplay-firewall"
-  install -Dm644 "$startdir/../../data/local.pizarra.airplay-firewall.policy" \
-    "$pkgdir/usr/share/polkit-1/actions/local.pizarra.airplay-firewall.policy"
+  install -Dm755 "$startdir/../../data/lan-firewall" "$pkgdir/usr/lib/emite/lan-firewall"
+  install -Dm644 "$startdir/../../data/local.emite.lan-firewall.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/local.emite.lan-firewall.policy"
+  install -Dm755 "$startdir/../../data/airplay-firewall" "$pkgdir/usr/lib/emite/airplay-firewall"
+  install -Dm644 "$startdir/../../data/local.emite.airplay-firewall.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/local.emite.airplay-firewall.policy"
 }

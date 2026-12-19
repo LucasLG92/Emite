@@ -364,7 +364,7 @@ server_ready (gpointer userdata)
       return;
     }
 
-  const char *helper = "/usr/lib/pizarra/lan-firewall";
+  const char *helper = "/usr/lib/emite/lan-firewall";
   if (!g_file_test (helper, G_FILE_TEST_IS_EXECUTABLE))
     {
       firewall_failed (self, "The Emite LAN firewall helper is missing");

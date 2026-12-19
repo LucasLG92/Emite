@@ -15,7 +15,7 @@ struct _NdSessionLog
 char *
 nd_session_log_directory (void)
 {
-  return g_build_filename (g_get_user_state_dir (), "pizarra", "emisiones", NULL);
+  return g_build_filename (g_get_user_state_dir (), "emite", "emisiones", NULL);
 }
 
 static void

@@ -6,7 +6,7 @@ index 6e3e56f..142a5a7 100644
  	"doubletake/internal/version"
  )
  
-+var pizarraUI bool
++var emiteUI bool
 +
  func parseXID(s string) (uint64, error) {
  	s = strings.TrimSpace(s)
@@ -33,28 +33,28 @@ index 6e3e56f..142a5a7 100644
  	x11WindowID := flag.String("x11-window-id", "", "X11 window id to capture, decimal or 0xhex")
  	x11WindowName := flag.String("x11-window-name", "", "X11 window name to capture; prefer -x11-window-id")
  	noCursor := flag.Bool("no-cursor", false, "Don't show the mouse cursor in the captured video")
-+	pizarraSource := flag.Int("pizarra-source", 0, "Select a fresh Wayland portal source: 0 = default, 1 = monitor, 2 = window")
-+	pizarraPipeWire := flag.String("pizarra-pipewire", "", "Reuse Emite's portal stream as node:fd-count (descriptors start at 3)")
-+	flag.BoolVar(&pizarraUI, "pizarra-ui", false, "Print line-based Pizarra credential and session events on stdout")
++	emiteSource := flag.Int("emite-source", 0, "Select a fresh Wayland portal source: 0 = default, 1 = monitor, 2 = window")
++	emitePipeWire := flag.String("emite-pipewire", "", "Reuse Emite's portal stream as node:fd-count (descriptors start at 3)")
++	flag.BoolVar(&emiteUI, "emite-ui", false, "Print line-based Emite credential and session events on stdout")
  	flag.Parse()
  	if *showVersion {
  		fmt.Printf("doubletake %s\n", version.String())
 -		return
 +		return 0
 +	}
-+	if *pizarraSource < 0 || *pizarraSource > 2 {
-+		log.Fatal("-pizarra-source must be 0, 1, or 2")
++	if *emiteSource < 0 || *emiteSource > 2 {
++		log.Fatal("-emite-source must be 0, 1, or 2")
 +	}
-+	if (*pizarraSource != 0 || pizarraUI) && *daemonize {
-+		log.Fatal("Pizarra flags require foreground mode")
++	if (*emiteSource != 0 || emiteUI) && *daemonize {
++		log.Fatal("Emite flags require foreground mode")
 +	}
 +	var portalNode uint32
 +	var portalRemotes []*os.File
-+	if *pizarraPipeWire != "" {
-+		node, count, ok := strings.Cut(*pizarraPipeWire, ":")
++	if *emitePipeWire != "" {
++		node, count, ok := strings.Cut(*emitePipeWire, ":")
 +		value, err := strconv.ParseUint(node, 10, 32)
-+		if !pizarraUI || *testMode || !ok || err != nil || (count != "1" && count != "2") {
-+			log.Fatal("-pizarra-pipewire requires -pizarra-ui and a node with one or two inherited descriptors")
++		if !emiteUI || *testMode || !ok || err != nil || (count != "1" && count != "2") {
++			log.Fatal("-emite-pipewire requires -emite-ui and a node with one or two inherited descriptors")
 +		}
 +		portalNode = uint32(value)
 +		for fd := uintptr(3); fd < 3+uintptr(count[0]-'0'); fd++ {
@@ -73,12 +73,12 @@ index 6e3e56f..142a5a7 100644
 +			}
 +		}()
 +	}
-+	if *pizarraSource != 0 && !*testMode {
++	if *emiteSource != 0 && !*testMode {
 +		if os.Getenv("WAYLAND_DISPLAY") == "" {
-+			log.Fatal("-pizarra-source requires a Wayland session")
++			log.Fatal("-emite-source requires a Wayland session")
 +		}
 +		if *x11WindowID != "" || *x11WindowName != "" {
-+			log.Fatal("-pizarra-source cannot be used with X11 capture")
++			log.Fatal("-emite-source cannot be used with X11 capture")
 +		}
  	}
  	if !airplay.HasInProcessGStreamer() {
@@ -129,7 +129,7 @@ index 6e3e56f..142a5a7 100644
 +		Bitrate:          *bitrate,
 +		HWAccel:          *hwaccel,
 +		VideoCodec:       airplay.VideoCodec(*videoCodec),
-+		PortalSourceType: uint32(*pizarraSource),
++		PortalSourceType: uint32(*emiteSource),
 +		PortalNode:       portalNode,
 +		PortalRemotes:    portalRemotes,
 +		X11WindowID:      xid,
@@ -152,8 +152,8 @@ index 6e3e56f..142a5a7 100644
  	}
  	defer session.Close()
  	log.Printf("mirror session ready (data port: %d)", session.DataPort)
-+	if pizarraUI {
-+		fmt.Println("PIZARRA_STREAMING")
++	if emiteUI {
++		fmt.Println("EMITE_STREAMING")
 +	}
  
  	go func() {
@@ -164,12 +164,12 @@ index 6e3e56f..142a5a7 100644
  	defer videoSink.Close()
 -	if err := session.StreamFrames(ctx, videoSink.AsCapture(), 0*time.Second); err != nil && ctx.Err() == nil {
 +	var reportVideoStats func(fps, kbps, width, height int)
-+	if pizarraUI {
++	if emiteUI {
 +		reportVideoStats = func(fps, kbps, width, height int) {
-+			fmt.Printf("PIZARRA_STATS %d %d %d %d\n", fps, kbps, width, height)
++			fmt.Printf("EMITE_STATS %d %d %d %d\n", fps, kbps, width, height)
 +			source, encoded := capture.BufferCounts()
 +			sent, feedbackOK, feedbackErrors := session.DeliveryCounts()
-+			fmt.Printf("PIZARRA_DIAG %d %d %d %d %d\n", source, encoded, sent, feedbackOK, feedbackErrors)
++			fmt.Printf("EMITE_DIAG %d %d %d %d %d\n", source, encoded, sent, feedbackOK, feedbackErrors)
 +		}
 +	}
 +	if err := session.StreamFramesWithStats(ctx, videoSink.AsCapture(), 0, reportVideoStats); err != nil && ctx.Err() == nil {
@@ -190,8 +190,8 @@ index 6e3e56f..142a5a7 100644
  
  func readCredential(reader *bufio.Reader, prompt string) string {
 -	fmt.Print(prompt)
-+	if pizarraUI {
-+		fmt.Println("PIZARRA_PIN")
++	if emiteUI {
++		fmt.Println("EMITE_PIN")
 +	} else {
 +		fmt.Print(prompt)
 +	}
@@ -525,7 +525,7 @@ index 9160290..4095813 100644
  #include <stdlib.h>
 +#include <stdatomic.h>
 +#include <stdint.h>
-+#include "pizarra_card.h"
++#include "emite_card.h"
  
  #if !GST_CHECK_VERSION(1, 16, 0)
  #error "doubletake requires GStreamer 1.16 or newer"
@@ -813,7 +813,7 @@ index 9160290..4095813 100644
 +			retryNeeded = true
 +			return
 +		}
-+		img, err := readPizarraCard(path)
++		img, err := readEmiteCard(path)
 +		if err != nil {
 +			last = info
 +			dbg("[CAPTURE] invalid Emite card: %v", err)
@@ -864,7 +864,7 @@ index 9160290..4095813 100644
 +	}
 +}
 +
-+func readPizarraCard(path string) (*image.RGBA, error) {
++func readEmiteCard(path string) (*image.RGBA, error) {
 +	f, err := os.Open(path)
 +	if err != nil {
 +		return nil, err
@@ -1252,11 +1252,11 @@ index 19810d1..40fe854 100644
  			t.Fatalf("StreamFrames error = %v, want receiver disconnect", err)
  		}
  	case <-time.After(time.Second):
-diff --git a/internal/airplay/pizarra_card.h b/internal/airplay/pizarra_card.h
+diff --git a/internal/airplay/emite_card.h b/internal/airplay/emite_card.h
 new file mode 100644
 index 0000000..16ef012
 --- /dev/null
-+++ b/internal/airplay/pizarra_card.h
++++ b/internal/airplay/emite_card.h
 @@ -0,0 +1,86 @@
 +// Linked into capture_pipeline_linked.go. All card changes are serialized by
 +// linkedGStreamerPipeline.mu. The capture and card feed the same encoder.
@@ -1344,11 +1344,11 @@ index 0000000..16ef012
 +    g_object_set(c->selector, "active-pad", c->capture_pad, NULL);
 +    gst_clear_buffer(&c->picture);
 +}
-diff --git a/internal/airplay/pizarra_card_test.go b/internal/airplay/pizarra_card_test.go
+diff --git a/internal/airplay/emite_card_test.go b/internal/airplay/emite_card_test.go
 new file mode 100644
 index 0000000..4f3db44
 --- /dev/null
-+++ b/internal/airplay/pizarra_card_test.go
++++ b/internal/airplay/emite_card_test.go
 @@ -0,0 +1,116 @@
 +//go:build gstreamer_cgo && cgo && linux
 +
@@ -1367,7 +1367,7 @@ index 0000000..4f3db44
 +	"time"
 +)
 +
-+func TestPizarraCardSwitchWithOneCaptureBuffer(t *testing.T) {
++func TestEmiteCardSwitchWithOneCaptureBuffer(t *testing.T) {
 +	if !hasGstElement("imagefreeze") || !hasGstElement("videotestsrc") {
 +		t.Skip("static source test plugins are unavailable")
 +	}

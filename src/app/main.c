@@ -63,9 +63,9 @@ main (int   argc,
    * desktop features such as file opening and single-instance applications.
    */
 #if GLIB_CHECK_VERSION (2, 74, 0)
-  app = adw_application_new ("local.pizarra.Pizarra", G_APPLICATION_DEFAULT_FLAGS);
+  app = adw_application_new ("local.emite.Emite", G_APPLICATION_DEFAULT_FLAGS);
 #else
-  app = adw_application_new ("local.pizarra.Pizarra", G_APPLICATION_FLAGS_NONE);
+  app = adw_application_new ("local.emite.Emite", G_APPLICATION_FLAGS_NONE);
 #endif
 
   g_set_application_name ("Emite");

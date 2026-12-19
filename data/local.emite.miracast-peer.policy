@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
   "https://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <action id="local.pizarra.miracast-arroz">
+  <action id="local.emite.miracast-peer">
     <description>Connect Emite to Miracast over Miracast</description>
     <description xml:lang="es">Conectar Emite a Miracast por Miracast</description>
     <message>Administrator authentication is required to connect to Miracast</message>
@@ -13,6 +13,6 @@
       <allow_inactive>no</allow_inactive>
       <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/pizarra/miracast-arroz</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/emite/miracast-peer</annotate>
   </action>
 </policyconfig>

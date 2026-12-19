@@ -157,7 +157,7 @@ txt_value (AvahiStringList *txt, const char *key)
 static void
 remove_resolved_sink (NdCCProvider *provider, GaServiceResolver *resolver)
 {
-  g_autoptr(NdCCSink) sink = g_object_steal_data (G_OBJECT (resolver), "pizarra-cast-sink");
+  g_autoptr(NdCCSink) sink = g_object_steal_data (G_OBJECT (resolver), "emite-cast-sink");
   if (sink)
     g_signal_emit_by_name (provider, "sink-removed", sink);
 }
@@ -178,23 +178,23 @@ resolver_found_cb (GaServiceResolver *resolver, AvahiIfIndex iface, GaProtocol p
   g_autofree char *display = name_text && model ? g_strdup_printf ("%s - %s", name_text, model) :
     g_utf8_make_valid (name_text ? name_text : name, -1);
 
-  NdCCSink *previous = g_object_get_data (G_OBJECT (resolver), "pizarra-cast-sink");
+  NdCCSink *previous = g_object_get_data (G_OBJECT (resolver), "emite-cast-sink");
   if (previous)
     {
       g_autofree char *old_ip = NULL;
       g_autofree char *old_display = NULL;
-      guint old_port = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (resolver), "pizarra-cast-port"));
+      guint old_port = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (resolver), "emite-cast-port"));
       g_object_get (previous, "ip", &old_ip, "display-name", &old_display, NULL);
       if (old_port == (guint) port && g_strcmp0 (old_ip, ip) == 0 && g_strcmp0 (old_display, display) == 0 &&
-          g_strcmp0 (g_object_get_data (G_OBJECT (previous), "pizarra-cast-id"), cast_id) == 0)
+          g_strcmp0 (g_object_get_data (G_OBJECT (previous), "emite-cast-id"), cast_id) == 0)
         return;
       remove_resolved_sink (provider, resolver);
     }
 
   NdCCSink *sink = nd_cc_sink_new_full (provider->signalling_client, (gchar *) name, ip, display, iface, port);
-  g_object_set_data_full (G_OBJECT (sink), "pizarra-cast-id", g_steal_pointer (&cast_id), g_free);
-  g_object_set_data (G_OBJECT (resolver), "pizarra-cast-port", GUINT_TO_POINTER (port));
-  g_object_set_data_full (G_OBJECT (resolver), "pizarra-cast-sink", sink, g_object_unref);
+  g_object_set_data_full (G_OBJECT (sink), "emite-cast-id", g_steal_pointer (&cast_id), g_free);
+  g_object_set_data (G_OBJECT (resolver), "emite-cast-port", GUINT_TO_POINTER (port));
+  g_object_set_data_full (G_OBJECT (resolver), "emite-cast-sink", sink, g_object_unref);
   g_debug ("NdCCProvider: %s at %s:%d on interface %i", display, ip, port, iface);
   g_signal_emit_by_name (provider, "sink-added", sink);
 }
@@ -277,7 +277,7 @@ nd_cc_provider_provider_get_sinks (NdProvider *provider)
   g_hash_table_iter_init (&iter, cc_provider->resolvers);
   while (g_hash_table_iter_next (&iter, NULL, &resolver))
     {
-      NdCCSink *sink = g_object_get_data (resolver, "pizarra-cast-sink");
+      NdCCSink *sink = g_object_get_data (resolver, "emite-cast-sink");
       if (sink)
         res = g_list_prepend (res, sink);
     }

@@ -9,7 +9,7 @@ readonly address=$1 port=$2 pid=$3
 
 active_listener() {
     [[ $(/usr/bin/stat -c %u -- "/proc/$pid") == "$PKEXEC_UID" ]] || return 1
-    [[ $(<"/proc/$pid/comm") == pizarra ]] || return 1
+    [[ $(<"/proc/$pid/comm") == emite ]] || return 1
     /usr/bin/ss -H -4ltnp "src $address and sport = :$port" | /usr/bin/grep -F "pid=$pid," >/dev/null
 }
 
@@ -49,7 +49,7 @@ wait_open 0.01
 while active_listener; do
     expiry=$(/usr/bin/date -u -d '+120 seconds' '+%Y-%m-%dT%H:%M:%S')
     next_rule=(-i "$interface" -s "$subnet" -d "$address" -p tcp --dport "$port"
-               -m time --datestop "$expiry" -m comment --comment "pizarra-lan-$pid-$$" -j ACCEPT)
+               -m time --datestop "$expiry" -m comment --comment "emite-lan-$pid-$$" -j ACCEPT)
     /usr/bin/iptables --wait 3 -I ufw-before-input 1 "${next_rule[@]}" || exit 3
     if (( ${#rule[@]} )); then
         /usr/bin/iptables --wait 3 -D ufw-before-input "${rule[@]}" || exit 3

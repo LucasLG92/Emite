@@ -203,7 +203,7 @@ setup_pipeline (NdLanShare *self, GstElement *video, GstElement *audio, GError *
   g_object_set (sink, "playlist-location", playlist, "location", segments,
                 "target-duration", segment_seconds, "playlist-length", self->receiver_only ? 3u : 6u, "max-files", 12u, NULL);
 
-  self->pipeline = gst_pipeline_new ("pizarra-lan");
+  self->pipeline = gst_pipeline_new ("emite-lan");
   gst_bin_add_many (GST_BIN (self->pipeline), video, gst_object_ref (convert), gst_object_ref (rate),
                     gst_object_ref (filter), gst_object_ref (encoder), gst_object_ref (parser),
                     gst_object_ref (sink), NULL);
@@ -632,7 +632,7 @@ serve (SoupServer *server, SoupServerMessage *message, const char *path,
   for (guint i = 0; i < G_N_ELEMENTS (assets); i++)
     if (g_str_equal (name, assets[i].name))
       {
-        g_autofree char *resource = g_strconcat ("/local/pizarra/lan/", name, NULL);
+        g_autofree char *resource = g_strconcat ("/local/emite/lan/", name, NULL);
         gboolean library = g_str_equal (name, "hls.js");
         g_autoptr(GBytes) bytes = library && self->player_library ? g_bytes_ref (self->player_library) :
           g_resources_lookup_data (resource, 0, NULL);
@@ -802,7 +802,7 @@ nd_lan_share_new_audience (NdLanShare *producer, GInetAddress *address, guint pr
 static gboolean
 start_media (NdLanShare *self, GstElement *video, GstElement *audio, GError **error)
 {
-  self->directory = g_dir_make_tmp ("pizarra-lan-XXXXXX", error);
+  self->directory = g_dir_make_tmp ("emite-lan-XXXXXX", error);
   if (!self->directory || !setup_pipeline (self, video, audio, error))
     return FALSE;
   g_autoptr(GstBus) bus = gst_element_get_bus (self->pipeline);

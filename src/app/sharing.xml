@@ -1,5 +1,5 @@
 <node>
-  <interface name="local.pizarra.Pizarra.Sharing1">
+  <interface name="local.emite.Emite.Sharing1">
     <property name="Active" type="b" access="read"/>
   </interface>
 </node>

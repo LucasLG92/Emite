@@ -58,9 +58,9 @@
 #include "nd-wfd-p2p-sink.h"
 
 #define CONNECT_TIMEOUT_SECONDS 60
-#define ARROZ_HELPER "/usr/lib/pizarra/miracast-arroz"
-#define LAN_FIREWALL_HELPER "/usr/lib/pizarra/lan-firewall"
-#define AIRPLAY_FIREWALL_HELPER "/usr/lib/pizarra/airplay-firewall"
+#define MIRACAST_PEER_HELPER "/usr/lib/emite/miracast-peer"
+#define LAN_FIREWALL_HELPER "/usr/lib/emite/lan-firewall"
+#define AIRPLAY_FIREWALL_HELPER "/usr/lib/emite/airplay-firewall"
 
 typedef struct
 {
@@ -109,6 +109,21 @@ typedef struct
   gboolean live_video;
   guint port;
 } AirplayTarget;
+
+/* Keep existing preferences and AirPlay pairings in place on upgrades. */
+static char *
+emite_config_path (const char *name)
+{
+  const char *root = g_get_user_config_dir ();
+  g_autofree char *old = g_build_filename (root, "pizarra", name, NULL);
+  char *path = g_build_filename (root, "emite", name, NULL);
+  if (!g_file_test (path, G_FILE_TEST_EXISTS) && g_file_test (old, G_FILE_TEST_IS_REGULAR))
+    {
+      g_free (path);
+      return g_steal_pointer (&old);
+    }
+  return path;
+}
 
 static void
 airplay_target_free (AirplayTarget *target)
@@ -776,12 +791,12 @@ mini_clicked (GtkButton *button, NdWindow *self)
   gtk_window_set_resizable (self->mini, FALSE);
   g_signal_connect_object (self->mini, "close-request", G_CALLBACK (mini_closed), self, 0);
   install_classroom_keys (GTK_WIDGET (self->mini), self);
-  gtk_widget_add_css_class (GTK_WIDGET (self->mini), "pizarra-window");
-  if (gtk_widget_has_css_class (GTK_WIDGET (self), "pizarra-obsidian"))
-    gtk_widget_add_css_class (GTK_WIDGET (self->mini), "pizarra-obsidian");
+  gtk_widget_add_css_class (GTK_WIDGET (self->mini), "emite-window");
+  if (gtk_widget_has_css_class (GTK_WIDGET (self), "emite-obsidian"))
+    gtk_widget_add_css_class (GTK_WIDGET (self->mini), "emite-obsidian");
   GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-  gtk_widget_add_css_class (bar, "pizarra-footer-content");
-  self->mini_status = GTK_LABEL (left_label ("", "pizarra-target"));
+  gtk_widget_add_css_class (bar, "emite-footer-content");
+  self->mini_status = GTK_LABEL (left_label ("", "emite-target"));
   gtk_box_append (GTK_BOX (bar), GTK_WIDGET (self->mini_status));
   gtk_box_append (GTK_BOX (bar), view_buttons (self, TRUE));
   self->mini_pause = GTK_BUTTON (gtk_button_new ());
@@ -1102,9 +1117,9 @@ connection_timed_out (gpointer data)
     show_error (self, "AirPlay no empezó a enviar vídeo",
                 "Comprueba que el receptor permite duplicar la pantalla y vuelve a intentarlo.");
   else if (self->stream && is_arroz_receiver (self->stream) &&
-      !g_file_test (ARROZ_HELPER, G_FILE_TEST_IS_EXECUTABLE))
+      !g_file_test (MIRACAST_PEER_HELPER, G_FILE_TEST_IS_EXECUTABLE))
     show_error (self, "Falta el asistente de Miracast",
-                "Instala el paquete pizarra-miracast-helper una vez para conectar con el receptor configurado desde Emite.");
+                "Instala el paquete emite-network-helper una vez para conectar con el receptor configurado desde Emite.");
   else if (self->stream && ND_IS_WFD_P2P_SINK (self->stream) &&
       !nd_wfd_p2p_sink_link_established (ND_WFD_P2P_SINK (self->stream)))
     show_error (self, "No se pudo establecer Wi-Fi Direct",
@@ -1220,8 +1235,8 @@ retry_interrupted (gpointer data)
   if (self->closing || !self->destination || !previous)
     return G_SOURCE_REMOVE;
   GObject *row = G_OBJECT (self->destination);
-  NdMetaSink *display = g_object_get_data (row, "pizarra-display");
-  NdSink *current = display ? nd_meta_sink_get_sink (display) : g_object_get_data (row, "pizarra-manual-cast");
+  NdMetaSink *display = g_object_get_data (row, "emite-display");
+  NdSink *current = display ? nd_meta_sink_get_sink (display) : g_object_get_data (row, "emite-manual-cast");
   if (current == previous && gtk_widget_get_parent (GTK_WIDGET (row)))
     begin_capture (self, self->retry_compatible, FALSE);
   else
@@ -1310,7 +1325,7 @@ update_stream_state (NdWindow *self)
         show_error (self, "Google Cast necesita acceso al vídeo",
                     g_file_test (LAN_FIREWALL_HELPER, G_FILE_TEST_IS_EXECUTABLE) ?
                     "Vuelve a intentarlo y autoriza la conexión en el diálogo de KDE." :
-                    "Instala pizarra-miracast-helper y vuelve a intentar la conexión.");
+                    "Instala pizarra-network-helper y vuelve a intentar la conexión.");
       else if (ND_IS_CC_SINK (self->stream))
         {
           NdCCSinkError reason = nd_cc_sink_get_last_error (ND_CC_SINK (self->stream));
@@ -1322,9 +1337,9 @@ update_stream_state (NdWindow *self)
         show_error (self, "Falta un códec de GStreamer",
                     "Comprueba que tienes instalados gst-plugins-ugly y gst-libav.");
       else if (is_arroz_receiver (self->stream) &&
-               !g_file_test (ARROZ_HELPER, G_FILE_TEST_IS_EXECUTABLE))
+               !g_file_test (MIRACAST_PEER_HELPER, G_FILE_TEST_IS_EXECUTABLE))
         show_error (self, "Falta el asistente de Miracast",
-                    "Instala el paquete pizarra-miracast-helper una vez para conectar con el receptor configurado desde Emite.");
+                    "Instala el paquete emite-network-helper una vez para conectar con el receptor configurado desde Emite.");
       else if (ND_IS_WFD_P2P_SINK (self->stream) &&
                !nd_wfd_p2p_sink_link_established (ND_WFD_P2P_SINK (self->stream)))
         show_error (self, "No se pudo establecer Wi-Fi Direct",
@@ -1428,7 +1443,7 @@ make_capture_branch (ScreenSource *source)
         "framerate", GST_TYPE_FRACTION, (int) source->frame_rate, 1, NULL);
       gst_caps_set_features (caps, 0, gst_caps_features_new_any ());
       g_object_set (cadence, "caps", caps, NULL);
-      g_object_set_data_full (G_OBJECT (capture), "pizarra-captura",
+      g_object_set_data_full (G_OBJECT (capture), "emite-captura",
                               g_atomic_rc_box_acquire (source), screen_source_unref);
     }
   return video;
@@ -2069,7 +2084,7 @@ cast_tab_read (GObject *object, GAsyncResult *result, gpointer data)
 static void
 start_cast_tab (NdWindow *self)
 {
-  const char *id = self->selected ? g_object_get_data (G_OBJECT (self->selected), "pizarra-cast-id") : NULL;
+  const char *id = self->selected ? g_object_get_data (G_OBJECT (self->selected), "emite-cast-id") : NULL;
   if (!id || !*id || !self->cast_helper || !g_file_test (self->cast_helper, G_FILE_TEST_IS_EXECUTABLE))
     {
       show_cast_preview (self);
@@ -2225,7 +2240,7 @@ start_selected_stream (NdWindow *self, ScreenSource *source)
       return;
     }
   if (!is_arroz_receiver (self->selected) ||
-      !g_file_test (ARROZ_HELPER, G_FILE_TEST_IS_EXECUTABLE))
+      !g_file_test (MIRACAST_PEER_HELPER, G_FILE_TEST_IS_EXECUTABLE))
     {
       start_stream (self, source);
       return;
@@ -2235,7 +2250,7 @@ start_selected_stream (NdWindow *self, ScreenSource *source)
   g_autoptr(GError) error = NULL;
   self->arroz_helper = g_subprocess_new (G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE,
                                         &error, "/usr/bin/pkexec", "--disable-internal-agent",
-                                        ARROZ_HELPER, uuid, NULL);
+                                        MIRACAST_PEER_HELPER, uuid, NULL);
   if (!self->arroz_helper)
     {
       g_debug ("No se pudo iniciar el asistente de Miracast: %s", error->message);
@@ -2438,33 +2453,33 @@ airplay_read (GObject *object, GAsyncResult *result, gpointer data)
   g_autofree char *line = g_data_input_stream_read_line_finish (input, result, NULL, NULL);
   if (!line || self->airplay != child->process)
     return;
-  if (g_str_equal (line, "PIZARRA_VIDEO_ACCEPTED"))
+  if (g_str_equal (line, "EMITE_VIDEO_ACCEPTED"))
     nd_session_log_write (self->log, "AIRPLAY el receptor aceptó la URL del vídeo");
-  else if (g_str_equal (line, "PIZARRA_VIDEO_HLS"))
+  else if (g_str_equal (line, "EMITE_VIDEO_HLS"))
     {
       self->video_hls = TRUE;
       self->video_playing = FALSE;
       self->video_deadline = g_get_monotonic_time () + 35 * G_TIME_SPAN_SECOND;
       nd_session_log_write (self->log, "AIRPLAY cambiando a vídeo por fragmentos");
     }
-  else if (g_str_has_prefix (line, "PIZARRA_VIDEO_BUFFER "))
+  else if (g_str_has_prefix (line, "EMITE_VIDEO_BUFFER "))
     {
-      guint64 ms = g_ascii_strtoull (line + strlen ("PIZARRA_VIDEO_BUFFER "), NULL, 10);
+      guint64 ms = g_ascii_strtoull (line + strlen ("EMITE_VIDEO_BUFFER "), NULL, 10);
       if (ms <= 120000)
         nd_session_log_write (self->log, "AIRPLAY margen hasta el final del vídeo según el receptor=%" G_GUINT64_FORMAT " ms", ms);
     }
-  else if (g_str_equal (line, "PIZARRA_VIDEO_PLAYING"))
+  else if (g_str_equal (line, "EMITE_VIDEO_PLAYING"))
     self->video_playing = TRUE;
-  else if (g_str_equal (line, "PIZARRA_PIN"))
+  else if (g_str_equal (line, "EMITE_PIN"))
     {
       nd_session_log_write (self->log, "AIRPLAY emparejamiento solicitado");
       airplay_pin_requested (self);
     }
-  else if (g_str_has_prefix (line, "PIZARRA_DIAG "))
+  else if (g_str_has_prefix (line, "EMITE_DIAG "))
     {
       gint64 values[5];
       char extra;
-      if (sscanf (line, "PIZARRA_DIAG %" G_GINT64_FORMAT " %" G_GINT64_FORMAT " %" G_GINT64_FORMAT
+      if (sscanf (line, "EMITE_DIAG %" G_GINT64_FORMAT " %" G_GINT64_FORMAT " %" G_GINT64_FORMAT
                   " %" G_GINT64_FORMAT " %" G_GINT64_FORMAT " %c",
                   &values[0], &values[1], &values[2], &values[3], &values[4], &extra) == 5)
         {
@@ -2472,13 +2487,13 @@ airplay_read (GObject *object, GAsyncResult *result, gpointer data)
           self->airplay_diag_at = g_get_monotonic_time ();
         }
     }
-  else if (g_str_equal (line, "PIZARRA_STREAMING"))
+  else if (g_str_equal (line, "EMITE_STREAMING"))
     show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Esperando el primer vídeo de AirPlay", NULL);
-  else if (g_str_has_prefix (line, "PIZARRA_STATS "))
+  else if (g_str_has_prefix (line, "EMITE_STATS "))
     {
       guint fps, kbps, width, height;
       char extra;
-      if (sscanf (line, "PIZARRA_STATS %u %u %u %u %c", &fps, &kbps, &width, &height, &extra) == 4 &&
+      if (sscanf (line, "EMITE_STATS %u %u %u %u %c", &fps, &kbps, &width, &height, &extra) == 4 &&
           fps <= 240 && kbps <= 1000000 && width <= 16384 && height <= 16384)
         {
           self->airplay_fps = fps;
@@ -2546,11 +2561,11 @@ launch_airplay (NdWindow *self)
   g_autofree char *port = g_strdup_printf ("%u", target->port);
   g_autofree char *fps = g_strdup_printf ("%u", settings.frame_rate);
   g_autofree char *bitrate = g_strdup_printf ("%u", settings.automatic_bitrate ? 0 : settings.bitrate_kbps);
-  g_autofree char *creds = g_build_filename (g_get_user_config_dir (), "pizarra", "airplay-credentials.json", NULL);
+  g_autofree char *creds = emite_config_path ("airplay-credentials.json");
   gboolean audio = gtk_switch_get_active (self->audio);
   const char *args[] = {self->airplay_motor,
     "-target", target->address, "-port", port, "-device-id", target->device_id ? target->device_id : "",
-    "-pizarra-ui", "-pizarra-source", self->capture_output == XDP_OUTPUT_WINDOW ? "2" : "1",
+    "-emite-ui", "-emite-source", self->capture_output == XDP_OUTPUT_WINDOW ? "2" : "1",
     "-cred-backend", "file", "-creds", creds, "-resolution", "1920x1080", "-video-codec", "h264",
     "-fps", fps, "-bitrate", bitrate, "-port-range", "60000-60010",
     NULL, NULL, NULL, NULL};
@@ -2584,7 +2599,7 @@ launch_airplay (NdWindow *self)
   int fallback_fd = xdp_session_open_pipewire_remote (self->session);
   if (fallback_fd >= 0)
     g_subprocess_launcher_take_fd (launcher, fallback_fd, 4);
-  pipewire_arg = g_strdup_printf ("-pizarra-pipewire=%u:%u", self->capture_node, fallback_fd >= 0 ? 2 : 1);
+  pipewire_arg = g_strdup_printf ("-emite-pipewire=%u:%u", self->capture_node, fallback_fd >= 0 ? 2 : 1);
   args[next_arg] = pipewire_arg;
   g_autoptr(GError) error = NULL;
   self->airplay = g_subprocess_launcher_spawnv (launcher, args, &error);
@@ -2788,13 +2803,13 @@ set_destination (NdWindow *self, GtkListBoxRow *row)
   gtk_widget_set_visible (self->browser_option, !row || row != self->invite_destination);
   if (self->destination)
     {
-      gtk_widget_remove_css_class (GTK_WIDGET (self->destination), "pizarra-chosen");
+      gtk_widget_remove_css_class (GTK_WIDGET (self->destination), "emite-chosen");
       gtk_accessible_update_state (GTK_ACCESSIBLE (self->destination), GTK_ACCESSIBLE_STATE_SELECTED, FALSE, -1);
     }
   g_set_object (&self->destination, row);
   if (row)
     {
-      gtk_widget_add_css_class (GTK_WIDGET (row), "pizarra-chosen");
+      gtk_widget_add_css_class (GTK_WIDGET (row), "emite-chosen");
       gtk_accessible_update_state (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_STATE_SELECTED, TRUE, -1);
     }
   gtk_label_set_text (self->destination_label,
@@ -2815,7 +2830,7 @@ static void
 destination_activated (GtkListBox *list, GtkListBoxRow *row, NdWindow *self)
 {
   set_destination (self, row);
-  if (gtk_widget_has_css_class (GTK_WIDGET (self), "pizarra-compact"))
+  if (gtk_widget_has_css_class (GTK_WIDGET (self), "emite-compact"))
     {
       /* In one column the source controls can be entirely below the fold. */
       GtkWidget *option = GTK_WIDGET (gtk_toggle_button_get_active (self->screen_source)
@@ -2852,9 +2867,9 @@ begin_capture (NdWindow *self, gboolean compatible, gboolean chrome_cast)
     }
 
   GObject *destination = G_OBJECT (self->destination);
-  NdMetaSink *display = g_object_get_data (destination, "pizarra-display");
-  AirplayTarget *airplay = g_object_get_data (destination, "pizarra-airplay");
-  NdSink *manual = g_object_get_data (destination, "pizarra-manual-cast");
+  NdMetaSink *display = g_object_get_data (destination, "emite-display");
+  AirplayTarget *airplay = g_object_get_data (destination, "emite-airplay");
+  NdSink *manual = g_object_get_data (destination, "emite-manual-cast");
   if (chrome_cast || self->destination == self->invite_destination)
     self->lan_requested = TRUE;
   else if (display)
@@ -2878,7 +2893,7 @@ begin_capture (NdWindow *self, gboolean compatible, gboolean chrome_cast)
       for (GtkWidget *row = gtk_widget_get_first_child (GTK_WIDGET (self->airplay_list));
            !self->airplay_target->live_video && row; row = gtk_widget_get_next_sibling (row))
         {
-          AirplayTarget *known = g_object_get_data (G_OBJECT (row), "pizarra-airplay");
+          AirplayTarget *known = g_object_get_data (G_OBJECT (row), "emite-airplay");
           if (known && known->port == airplay->port && g_str_equal (known->address, airplay->address))
             self->airplay_target->live_video = known->live_video;
         }
@@ -2933,7 +2948,7 @@ begin_capture (NdWindow *self, gboolean compatible, gboolean chrome_cast)
   else
     adw_toast_overlay_add_toast (self->toasts, adw_toast_new ("No se pudo crear el registro de emisión"));
 
-  GInetAddress *manual_address = g_object_get_data (destination, "pizarra-manual-ip");
+  GInetAddress *manual_address = g_object_get_data (destination, "emite-manual-ip");
   if (manual_address && !local_interface_for (manual_address))
     {
       show_error (self, "El dispositivo ya no está en la red local",
@@ -3063,7 +3078,7 @@ action_row (const char *title, const char *subtitle, const char *icon)
   if (subtitle)
     adw_action_row_set_subtitle (action, subtitle);
   GtkWidget *symbol = gtk_image_new_from_icon_name (icon);
-  gtk_widget_add_css_class (symbol, "pizarra-row-icon");
+  gtk_widget_add_css_class (symbol, "emite-row-icon");
   gtk_widget_set_valign (symbol, GTK_ALIGN_CENTER);
   gtk_image_set_pixel_size (GTK_IMAGE (symbol), 18);
   adw_action_row_add_prefix (action, symbol);
@@ -3112,7 +3127,7 @@ static GtkWidget *
 make_display_row (gpointer item, gpointer data)
 {
   GtkWidget *row = action_row (NULL, NULL, "video-display-symbolic");
-  g_object_set_data_full (G_OBJECT (row), "pizarra-display", g_object_ref (item), g_object_unref);
+  g_object_set_data_full (G_OBJECT (row), "emite-display", g_object_ref (item), g_object_unref);
   g_object_bind_property (item, "display-name", row, "title", G_BINDING_SYNC_CREATE);
   g_signal_connect_object (item, "notify::protocol", G_CALLBACK (sync_protocol), row, 0);
   sync_protocol (item, NULL, ADW_ACTION_ROW (row));
@@ -3176,15 +3191,15 @@ airplay_resolved (GaServiceResolver *resolver, AvahiIfIndex iface, GaProtocol pr
     target->device_id = g_ascii_strup (value, -1);
   avahi_free (value);
 
-  GtkWidget *row = g_object_get_data (G_OBJECT (resolver), "pizarra-airplay-row");
+  GtkWidget *row = g_object_get_data (G_OBJECT (resolver), "emite-airplay-row");
   if (!row)
     {
       row = action_row (target->name, "AirPlay · Red local", "video-display-symbolic");
-      g_object_set_data (G_OBJECT (resolver), "pizarra-airplay-row", row);
+      g_object_set_data (G_OBJECT (resolver), "emite-airplay-row", row);
       attach_favorite (self, row, "airplay", target->device_id);
       gtk_list_box_append (self->airplay_list, row);
     }
-  g_object_set_data_full (G_OBJECT (row), "pizarra-airplay", target, (GDestroyNotify) airplay_target_free);
+  g_object_set_data_full (G_OBJECT (row), "emite-airplay", target, (GDestroyNotify) airplay_target_free);
   update_discovery (self);
 }
 
@@ -3224,7 +3239,7 @@ airplay_removed (GaServiceBrowser *browser, AvahiIfIndex iface, GaProtocol proto
   GaServiceResolver *resolver = g_hash_table_lookup (self->airplay_resolvers, key);
   if (!resolver)
     return;
-  GtkWidget *row = g_object_get_data (G_OBJECT (resolver), "pizarra-airplay-row");
+  GtkWidget *row = g_object_get_data (G_OBJECT (resolver), "emite-airplay-row");
   if (row)
     gtk_list_box_remove (self->airplay_list, row);
   g_hash_table_remove (self->airplay_resolvers, key);
@@ -3239,8 +3254,8 @@ init_airplay_discovery (NdWindow *self)
     return;
   g_autofree char *bin_dir = g_path_get_dirname (binary);
   g_autofree char *prefix = g_path_get_dirname (bin_dir);
-  self->cast_helper = g_build_filename (prefix, "lib", "pizarra", "cast-tab", NULL);
-  self->airplay_motor = g_build_filename (prefix, "lib", "pizarra", "doubletake", NULL);
+  self->cast_helper = g_build_filename (prefix, "lib", "emite", "cast-tab", NULL);
+  self->airplay_motor = g_build_filename (prefix, "lib", "emite", "doubletake", NULL);
   if (!g_file_test (self->airplay_motor, G_FILE_TEST_IS_EXECUTABLE))
     return;
   self->airplay_resolvers = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
@@ -3319,7 +3334,7 @@ page_content (GtkWidget **content)
   adw_clamp_set_maximum_size (ADW_CLAMP (clamp), 900);
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), clamp);
   *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 24);
-  gtk_widget_add_css_class (*content, "pizarra-page");
+  gtk_widget_add_css_class (*content, "emite-page");
   adw_clamp_set_child (ADW_CLAMP (clamp), *content);
   return scroll;
 }
@@ -3338,7 +3353,7 @@ destination_list (NdWindow *self)
 {
   GtkListBox *list = GTK_LIST_BOX (gtk_list_box_new ());
   gtk_list_box_set_selection_mode (list, GTK_SELECTION_NONE);
-  gtk_widget_add_css_class (GTK_WIDGET (list), "pizarra-list");
+  gtk_widget_add_css_class (GTK_WIDGET (list), "emite-list");
   g_signal_connect (list, "row-activated", G_CALLBACK (destination_activated), self);
   return list;
 }
@@ -3415,7 +3430,7 @@ manual_endpoint (const char *text, guint *ifindex, guint16 *port, GError **error
 static void
 manual_address_changed (GtkEditable *entry, AdwAlertDialog *dialog)
 {
-  GtkLabel *hint = g_object_get_data (G_OBJECT (dialog), "pizarra-manual-hint");
+  GtkLabel *hint = g_object_get_data (G_OBJECT (dialog), "emite-manual-hint");
   const char *text = gtk_editable_get_text (entry);
   guint ifindex;
   guint16 port;
@@ -3430,8 +3445,8 @@ manual_dialog_response (AdwAlertDialog *dialog, const char *response, NdWindow *
 {
   if (!g_str_equal (response, "add") || self->closing)
     return;
-  GtkEditable *entry = g_object_get_data (G_OBJECT (dialog), "pizarra-manual-address");
-  GtkDropDown *protocol = g_object_get_data (G_OBJECT (dialog), "pizarra-manual-protocol");
+  GtkEditable *entry = g_object_get_data (G_OBJECT (dialog), "emite-manual-address");
+  GtkDropDown *protocol = g_object_get_data (G_OBJECT (dialog), "emite-manual-protocol");
   guint ifindex;
   guint16 port;
   g_autoptr(GInetAddress) address = manual_endpoint (gtk_editable_get_text (entry), &ifindex, &port, NULL);
@@ -3447,20 +3462,20 @@ manual_dialog_response (AdwAlertDialog *dialog, const char *response, NdWindow *
   g_autofree char *title = g_strdup_printf ("%s:%u", ip, port);
   GtkWidget *row = action_row (title, is_airplay ? "AirPlay · Dirección manual" : "Google Cast · Dirección manual",
                                "video-display-symbolic");
-  g_object_set_data_full (G_OBJECT (row), "pizarra-manual-ip", g_object_ref (address), g_object_unref);
+  g_object_set_data_full (G_OBJECT (row), "emite-manual-ip", g_object_ref (address), g_object_unref);
   if (is_airplay)
     {
       AirplayTarget *target = g_new0 (AirplayTarget, 1);
       target->name = g_strdup (title);
       target->address = g_strdup (ip);
       target->port = port;
-      g_object_set_data_full (G_OBJECT (row), "pizarra-airplay", target, (GDestroyNotify) airplay_target_free);
+      g_object_set_data_full (G_OBJECT (row), "emite-airplay", target, (GDestroyNotify) airplay_target_free);
     }
   else
     {
       g_autoptr(GSocketClient) client = g_socket_client_new ();
       NdCCSink *sink = nd_cc_sink_new_full (client, title, ip, title, ifindex, port);
-      g_object_set_data_full (G_OBJECT (row), "pizarra-manual-cast", sink, g_object_unref);
+      g_object_set_data_full (G_OBJECT (row), "emite-manual-cast", sink, g_object_unref);
     }
   GtkWidget *previous = gtk_widget_get_first_child (GTK_WIDGET (self->manual_list));
   if (previous)
@@ -3497,9 +3512,9 @@ open_manual_dialog (GtkButton *button, NdWindow *self)
   gtk_box_append (GTK_BOX (body), entry);
   GtkWidget *hint = left_label ("", "dim-label");
   gtk_box_append (GTK_BOX (body), hint);
-  g_object_set_data (G_OBJECT (dialog), "pizarra-manual-address", entry);
-  g_object_set_data (G_OBJECT (dialog), "pizarra-manual-protocol", protocol);
-  g_object_set_data (G_OBJECT (dialog), "pizarra-manual-hint", hint);
+  g_object_set_data (G_OBJECT (dialog), "emite-manual-address", entry);
+  g_object_set_data (G_OBJECT (dialog), "emite-manual-protocol", protocol);
+  g_object_set_data (G_OBJECT (dialog), "emite-manual-hint", hint);
   adw_alert_dialog_set_extra_child (dialog, body);
   manual_address_changed (GTK_EDITABLE (entry), dialog);
   g_signal_connect_object (entry, "changed", G_CALLBACK (manual_address_changed), dialog, 0);
@@ -3512,10 +3527,10 @@ step_heading (const char *number, const char *title)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
   GtkWidget *badge = gtk_label_new (number);
-  gtk_widget_add_css_class (badge, "pizarra-step");
+  gtk_widget_add_css_class (badge, "emite-step");
   gtk_widget_set_valign (badge, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (box), badge);
-  gtk_box_append (GTK_BOX (box), left_label (title, "pizarra-heading"));
+  gtk_box_append (GTK_BOX (box), left_label (title, "emite-heading"));
   return box;
 }
 
@@ -3524,7 +3539,7 @@ make_destination_sidebar (NdWindow *self)
 {
   GtkWidget *sidebar = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
   gtk_widget_set_size_request (sidebar, 252, -1);
-  gtk_widget_add_css_class (sidebar, "pizarra-sidebar");
+  gtk_widget_add_css_class (sidebar, "emite-sidebar");
   gtk_box_append (GTK_BOX (sidebar), step_heading ("1", "Destino"));
 
   GtkListBox *link = destination_list (self);
@@ -3535,7 +3550,7 @@ make_destination_sidebar (NdWindow *self)
   gtk_box_append (GTK_BOX (sidebar), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
 
   GtkWidget *nearby = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
-  gtk_box_append (GTK_BOX (nearby), left_label ("Dispositivos cercanos", "pizarra-section-title"));
+  gtk_box_append (GTK_BOX (nearby), left_label ("Dispositivos cercanos", "emite-section-title"));
   self->list = destination_list (self);
   self->airplay_list = destination_list (self);
   self->manual_list = destination_list (self);
@@ -3545,7 +3560,7 @@ make_destination_sidebar (NdWindow *self)
   gtk_box_append (GTK_BOX (nearby), GTK_WIDGET (self->manual_list));
 
   self->empty = gtk_box_new (GTK_ORIENTATION_VERTICAL, 7);
-  gtk_widget_add_css_class (self->empty, "pizarra-empty");
+  gtk_widget_add_css_class (self->empty, "emite-empty");
   GtkWidget *heading = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   GtkWidget *spinner = gtk_spinner_new ();
   gtk_spinner_start (GTK_SPINNER (spinner));
@@ -3553,7 +3568,7 @@ make_destination_sidebar (NdWindow *self)
   gtk_box_append (GTK_BOX (heading), left_label ("Buscando pantallas", "heading"));
   gtk_box_append (GTK_BOX (self->empty), heading);
   gtk_box_append (GTK_BOX (self->empty), left_label (
-    "Activa la recepción en el televisor y comprueba que esté en la misma red.", "pizarra-muted"));
+    "Activa la recepción en el televisor y comprueba que esté en la misma red.", "emite-muted"));
   gtk_box_append (GTK_BOX (nearby), self->empty);
   GtkWidget *manual = gtk_button_new_with_label ("Añadir por IP");
   gtk_widget_add_css_class (manual, "flat");
@@ -3562,7 +3577,7 @@ make_destination_sidebar (NdWindow *self)
   gtk_box_append (GTK_BOX (nearby), manual);
   gtk_box_append (GTK_BOX (sidebar), nearby);
 
-  self->network_help = left_label ("Inicia avahi-daemon para detectar equipos de la red local.", "pizarra-muted");
+  self->network_help = left_label ("Inicia avahi-daemon para detectar equipos de la red local.", "emite-muted");
   gtk_widget_set_visible (self->network_help, FALSE);
   gtk_box_append (GTK_BOX (sidebar), self->network_help);
   return sidebar;
@@ -3578,18 +3593,18 @@ make_source_option (const char *title, const char *description, const char *icon
   GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
   GtkWidget *symbol = gtk_image_new_from_icon_name (icon);
   gtk_image_set_pixel_size (GTK_IMAGE (symbol), 22);
-  gtk_widget_add_css_class (symbol, "pizarra-source-icon");
+  gtk_widget_add_css_class (symbol, "emite-source-icon");
   gtk_box_append (GTK_BOX (row), symbol);
 
   GtkWidget *labels = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_set_hexpand (labels, TRUE);
   gtk_widget_set_valign (labels, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (labels), left_label (title, "pizarra-target"));
-  gtk_box_append (GTK_BOX (labels), left_label (description, "pizarra-muted"));
+  gtk_box_append (GTK_BOX (labels), left_label (title, "emite-target"));
+  gtk_box_append (GTK_BOX (labels), left_label (description, "emite-muted"));
   gtk_box_append (GTK_BOX (row), labels);
 
   GtkWidget *check = gtk_image_new_from_icon_name ("emblem-ok-symbolic");
-  gtk_widget_add_css_class (check, "pizarra-source-check");
+  gtk_widget_add_css_class (check, "emite-source-check");
   gtk_box_append (GTK_BOX (row), check);
   gtk_button_set_child (GTK_BUTTON (option), row);
   return option;
@@ -3601,7 +3616,7 @@ sharing_option (GtkSwitch **toggle, const char *title, const char *subtitle, con
   GtkWidget *list = gtk_list_box_new ();
   gtk_list_box_set_selection_mode (GTK_LIST_BOX (list), GTK_SELECTION_NONE);
   gtk_widget_add_css_class (list, "boxed-list");
-  gtk_widget_add_css_class (list, "pizarra-students");
+  gtk_widget_add_css_class (list, "emite-students");
   AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
   adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), title);
   adw_action_row_set_subtitle (row, subtitle);
@@ -3651,12 +3666,12 @@ static GtkWidget *
 make_source_workspace (NdWindow *self)
 {
   GtkWidget *workspace = gtk_box_new (GTK_ORIENTATION_VERTICAL, 18);
-  gtk_widget_add_css_class (workspace, "pizarra-workspace");
+  gtk_widget_add_css_class (workspace, "emite-workspace");
   gtk_widget_set_hexpand (workspace, TRUE);
   gtk_box_append (GTK_BOX (workspace), step_heading ("2", "Qué compartir"));
 
   GtkWidget *source_kind = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
-  gtk_widget_add_css_class (source_kind, "pizarra-source-kind");
+  gtk_widget_add_css_class (source_kind, "emite-source-kind");
   GtkToggleButton *window = make_source_option ("Una ventana", "Solo se verá la ventana que elijas",
                                                 "window-new-symbolic");
   self->screen_source = make_source_option ("Pantalla completa", "También se verán las notificaciones",
@@ -3681,22 +3696,22 @@ static GtkWidget *
 make_start_panel (NdWindow *self, AdwBreakpoint *compact)
 {
   GtkWidget *footer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (footer, "pizarra-footer");
+  gtk_widget_add_css_class (footer, "emite-footer");
   GtkWidget *clamp = adw_clamp_new ();
   adw_clamp_set_maximum_size (ADW_CLAMP (clamp), 900);
   gtk_box_append (GTK_BOX (footer), clamp);
   GtkWidget *actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
   adw_clamp_set_child (ADW_CLAMP (clamp), actions);
-  gtk_widget_add_css_class (actions, "pizarra-start-panel");
+  gtk_widget_add_css_class (actions, "emite-start-panel");
   adw_breakpoint_add_setters (compact, G_OBJECT (actions), "orientation", GTK_ORIENTATION_VERTICAL, NULL);
   GtkWidget *target = gtk_box_new (GTK_ORIENTATION_VERTICAL, 3);
   gtk_widget_set_valign (target, GTK_ALIGN_CENTER);
-  self->destination_label = GTK_LABEL (left_label ("Elige un destino para continuar", "pizarra-target"));
+  self->destination_label = GTK_LABEL (left_label ("Elige un destino para continuar", "emite-target"));
   gtk_label_set_wrap (self->destination_label, FALSE);
   gtk_widget_set_hexpand (GTK_WIDGET (self->destination_label), TRUE);
   gtk_label_set_ellipsize (self->destination_label, PANGO_ELLIPSIZE_END);
   gtk_box_append (GTK_BOX (target), GTK_WIDGET (self->destination_label));
-  self->source_summary = GTK_LABEL (left_label ("", "pizarra-muted"));
+  self->source_summary = GTK_LABEL (left_label ("", "emite-muted"));
   gtk_box_append (GTK_BOX (target), GTK_WIDGET (self->source_summary));
   g_signal_connect_object (self->screen_source, "notify::active", G_CALLBACK (update_source_summary), self, 0);
   g_signal_connect_object (self->audio, "notify::active", G_CALLBACK (update_source_summary), self, 0);
@@ -3708,7 +3723,7 @@ make_start_panel (NdWindow *self, AdwBreakpoint *compact)
   adw_button_content_set_icon_name (begin_content, "media-playback-start-symbolic");
   adw_button_content_set_label (begin_content, "Empezar a compartir");
   gtk_button_set_child (self->begin_button, GTK_WIDGET (begin_content));
-  gtk_widget_add_css_class (GTK_WIDGET (self->begin_button), "pizarra-primary");
+  gtk_widget_add_css_class (GTK_WIDGET (self->begin_button), "emite-primary");
   gtk_widget_set_sensitive (GTK_WIDGET (self->begin_button), FALSE);
   gtk_box_append (GTK_BOX (actions), GTK_WIDGET (self->begin_button));
   g_signal_connect (self->begin_button, "clicked", G_CALLBACK (begin_clicked), self);
@@ -3933,10 +3948,10 @@ make_invitation_panel (NdWindow *self, AdwBreakpoint *compact)
   GtkWidget *columns = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
   GtkWidget *details = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
   gtk_widget_set_hexpand (details, TRUE);
-  gtk_widget_add_css_class (details, "pizarra-panel");
+  gtk_widget_add_css_class (details, "emite-panel");
   gtk_box_append (GTK_BOX (details), left_label ("Código de 4 cifras", "dim-label"));
   GtkWidget *code_row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-  self->lan_code = GTK_LABEL (left_label ("", "pizarra-code"));
+  self->lan_code = GTK_LABEL (left_label ("", "emite-code"));
   gtk_label_set_selectable (self->lan_code, TRUE);
   gtk_widget_set_hexpand (GTK_WIDGET (self->lan_code), TRUE);
   gtk_box_append (GTK_BOX (code_row), GTK_WIDGET (self->lan_code));
@@ -3965,7 +3980,7 @@ make_invitation_panel (NdWindow *self, AdwBreakpoint *compact)
   gtk_box_append (GTK_BOX (details), GTK_WIDGET (self->lan_web));
 
   GtkWidget *copy = gtk_button_new_with_label ("Copiar enlace corto");
-  gtk_widget_add_css_class (copy, "pizarra-primary");
+  gtk_widget_add_css_class (copy, "emite-primary");
   g_signal_connect (copy, "clicked", G_CALLBACK (lan_copy_link), self);
   gtk_box_append (GTK_BOX (details), copy);
 
@@ -3984,11 +3999,11 @@ make_invitation_panel (NdWindow *self, AdwBreakpoint *compact)
   GtkWidget *qr_card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
   gtk_widget_set_valign (qr_card, GTK_ALIGN_START);
   gtk_widget_set_size_request (qr_card, 220, -1);
-  gtk_widget_add_css_class (qr_card, "pizarra-panel");
+  gtk_widget_add_css_class (qr_card, "emite-panel");
   self->lan_qr = GTK_PICTURE (gtk_picture_new ());
   gtk_picture_set_can_shrink (self->lan_qr, FALSE);
   gtk_widget_set_halign (GTK_WIDGET (self->lan_qr), GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (GTK_WIDGET (self->lan_qr), "pizarra-qr");
+  gtk_widget_add_css_class (GTK_WIDGET (self->lan_qr), "emite-qr");
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->lan_qr),
     GTK_ACCESSIBLE_PROPERTY_LABEL, "Código QR de la invitación", -1);
   gtk_box_append (GTK_BOX (qr_card), GTK_WIDGET (self->lan_qr));
@@ -4001,9 +4016,9 @@ static GtkWidget *
 session_detail (const char *title, GtkLabel **value)
 {
   GtkWidget *detail = gtk_box_new (GTK_ORIENTATION_VERTICAL, 5);
-  gtk_widget_add_css_class (detail, "pizarra-session-detail");
-  gtk_box_append (GTK_BOX (detail), left_label (title, "pizarra-muted"));
-  *value = GTK_LABEL (left_label ("", "pizarra-target"));
+  gtk_widget_add_css_class (detail, "emite-session-detail");
+  gtk_box_append (GTK_BOX (detail), left_label (title, "emite-muted"));
+  *value = GTK_LABEL (left_label ("", "emite-target"));
   gtk_box_append (GTK_BOX (detail), GTK_WIDGET (*value));
   return detail;
 }
@@ -4050,7 +4065,7 @@ make_metrics_panel (NdWindow *self, AdwBreakpoint *compact)
 {
   static const char * const titles[] = { "FPS reales", "Bitrate de vídeo", "Resolución", "Tiempo de emisión" };
   GtkWidget *panel = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-  gtk_box_append (GTK_BOX (panel), left_label ("Estadísticas de emisión", "pizarra-section-title"));
+  gtk_box_append (GTK_BOX (panel), left_label ("Estadísticas de emisión", "emite-section-title"));
   GtkWidget *groups = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
   gtk_box_set_homogeneous (GTK_BOX (groups), TRUE);
   gtk_box_append (GTK_BOX (panel), groups);
@@ -4065,15 +4080,15 @@ make_metrics_panel (NdWindow *self, AdwBreakpoint *compact)
           gtk_box_append (GTK_BOX (groups), group);
         }
       GtkWidget *tile = gtk_box_new (GTK_ORIENTATION_VERTICAL, 5);
-      gtk_widget_add_css_class (tile, "pizarra-metric");
-      gtk_box_append (GTK_BOX (tile), left_label (titles[i], "pizarra-muted"));
-      self->metric_values[i] = GTK_LABEL (left_label ("—", "pizarra-metric-value"));
+      gtk_widget_add_css_class (tile, "emite-metric");
+      gtk_box_append (GTK_BOX (tile), left_label (titles[i], "emite-muted"));
+      self->metric_values[i] = GTK_LABEL (left_label ("—", "emite-metric-value"));
       gtk_box_append (GTK_BOX (tile), GTK_WIDGET (self->metric_values[i]));
       gtk_box_append (GTK_BOX (group), tile);
     }
   GtkWidget *history = gtk_box_new (GTK_ORIENTATION_VERTICAL, 7);
-  gtk_widget_add_css_class (history, "pizarra-history");
-  gtk_box_append (GTK_BOX (history), left_label ("Bitrate · últimos 24 s", "pizarra-muted"));
+  gtk_widget_add_css_class (history, "emite-history");
+  gtk_box_append (GTK_BOX (history), left_label ("Bitrate · últimos 24 s", "emite-muted"));
   self->bitrate_history = GTK_DRAWING_AREA (gtk_drawing_area_new ());
   gtk_drawing_area_set_content_height (self->bitrate_history, 64);
   gtk_drawing_area_set_draw_func (self->bitrate_history, draw_bitrate_history, self, NULL);
@@ -4082,9 +4097,9 @@ make_metrics_panel (NdWindow *self, AdwBreakpoint *compact)
   self->monitor_toggle = gtk_expander_new ("Diagnóstico en directo");
   GtkWidget *stats = gtk_box_new (GTK_ORIENTATION_VERTICAL, 7);
   gtk_widget_set_margin_top (stats, 8);
-  self->resource_label = GTK_LABEL (left_label ("", "pizarra-target"));
-  self->codec_label = GTK_LABEL (left_label ("", "pizarra-muted"));
-  self->quality_label = GTK_LABEL (left_label ("", "pizarra-muted"));
+  self->resource_label = GTK_LABEL (left_label ("", "emite-target"));
+  self->codec_label = GTK_LABEL (left_label ("", "emite-muted"));
+  self->quality_label = GTK_LABEL (left_label ("", "emite-muted"));
   gtk_box_append (GTK_BOX (stats), GTK_WIDGET (self->resource_label));
   gtk_box_append (GTK_BOX (stats), GTK_WIDGET (self->codec_label));
   gtk_box_append (GTK_BOX (stats), GTK_WIDGET (self->quality_label));
@@ -4101,12 +4116,12 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   gtk_box_append (GTK_BOX (page), page_content (&content));
 
   self->session_panel = gtk_box_new (GTK_ORIENTATION_VERTICAL, 16);
-  gtk_widget_add_css_class (self->session_panel, "pizarra-session-panel");
+  gtk_widget_add_css_class (self->session_panel, "emite-session-panel");
   GtkWidget *activity = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 13);
   gtk_box_append (GTK_BOX (self->session_panel), activity);
   self->session_symbol = GTK_STACK (gtk_stack_new ());
   gtk_widget_set_valign (GTK_WIDGET (self->session_symbol), GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (GTK_WIDGET (self->session_symbol), "pizarra-session-symbol");
+  gtk_widget_add_css_class (GTK_WIDGET (self->session_symbol), "emite-session-symbol");
   self->session_icon = GTK_IMAGE (gtk_image_new ());
   gtk_image_set_pixel_size (self->session_icon, 24);
   gtk_stack_add_named (self->session_symbol, GTK_WIDGET (self->session_icon), "icon");
@@ -4117,16 +4132,16 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   GtkWidget *message = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
   gtk_widget_set_hexpand (message, TRUE);
   gtk_widget_set_valign (message, GTK_ALIGN_CENTER);
-  self->session_heading = GTK_LABEL (left_label ("", "pizarra-session-title"));
-  self->session_title = GTK_LABEL (left_label ("", "pizarra-target"));
-  self->session_description = GTK_LABEL (left_label ("", "pizarra-subheading"));
+  self->session_heading = GTK_LABEL (left_label ("", "emite-session-title"));
+  self->session_title = GTK_LABEL (left_label ("", "emite-target"));
+  self->session_description = GTK_LABEL (left_label ("", "emite-subheading"));
   gtk_box_append (GTK_BOX (message), GTK_WIDGET (self->session_heading));
   gtk_box_append (GTK_BOX (message), GTK_WIDGET (self->session_title));
   gtk_box_append (GTK_BOX (message), GTK_WIDGET (self->session_description));
   gtk_box_append (GTK_BOX (activity), message);
 
   GtkWidget *session_details = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
-  gtk_widget_add_css_class (session_details, "pizarra-session-details");
+  gtk_widget_add_css_class (session_details, "emite-session-details");
   gtk_box_set_homogeneous (GTK_BOX (session_details), TRUE);
   gtk_box_append (GTK_BOX (session_details), session_detail ("Destino", &self->session_target));
   gtk_box_append (GTK_BOX (session_details), session_detail ("Fuente", &self->session_source));
@@ -4137,14 +4152,14 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   self->recovery = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   adw_breakpoint_add_setters (compact, G_OBJECT (self->recovery), "orientation", GTK_ORIENTATION_VERTICAL, NULL);
   self->retry_button = gtk_button_new_with_label ("Reintentar");
-  gtk_widget_add_css_class (self->retry_button, "pizarra-primary");
+  gtk_widget_add_css_class (self->retry_button, "emite-primary");
   g_signal_connect (self->retry_button, "clicked", G_CALLBACK (retry_clicked), self);
   gtk_box_append (GTK_BOX (self->recovery), self->retry_button);
   self->compatible_button = gtk_button_new_with_label ("Probar WebM a 720p");
   g_signal_connect (self->compatible_button, "clicked", G_CALLBACK (compatible_clicked), self);
   gtk_box_append (GTK_BOX (self->recovery), self->compatible_button);
   self->chrome_retry_button = gtk_button_new_with_label ("Duplicar en Chrome");
-  gtk_widget_add_css_class (self->chrome_retry_button, "pizarra-primary");
+  gtk_widget_add_css_class (self->chrome_retry_button, "emite-primary");
   g_signal_connect (self->chrome_retry_button, "clicked", G_CALLBACK (chrome_retry_clicked), self);
   gtk_box_append (GTK_BOX (self->recovery), self->chrome_retry_button);
   self->link_button = gtk_button_new_with_label ("Usar enlace");
@@ -4155,7 +4170,7 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
 
   self->chrome_panel = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *chrome_button = gtk_button_new_with_label ("Abrir el vídeo en Chrome");
-  gtk_widget_add_css_class (chrome_button, "pizarra-primary");
+  gtk_widget_add_css_class (chrome_button, "emite-primary");
   g_signal_connect (chrome_button, "clicked", G_CALLBACK (open_chrome), self);
   gtk_box_append (GTK_BOX (self->chrome_panel), chrome_button);
   gtk_widget_set_visible (self->chrome_panel, FALSE);
@@ -4173,13 +4188,13 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   gtk_box_append (GTK_BOX (content), self->metrics);
 
   GtkWidget *footer = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (footer, "pizarra-footer");
+  gtk_widget_add_css_class (footer, "emite-footer");
   GtkWidget *clamp = adw_clamp_new ();
   adw_clamp_set_maximum_size (ADW_CLAMP (clamp), 900);
   gtk_widget_set_hexpand (clamp, TRUE);
   GtkWidget *actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_set_halign (actions, GTK_ALIGN_END);
-  gtk_widget_add_css_class (actions, "pizarra-footer-content");
+  gtk_widget_add_css_class (actions, "emite-footer-content");
   adw_breakpoint_add_setters (compact, G_OBJECT (actions), "orientation", GTK_ORIENTATION_VERTICAL, NULL);
   gtk_box_append (GTK_BOX (actions), view_buttons (self, FALSE));
   GtkWidget *session_controls = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
@@ -4218,14 +4233,14 @@ make_header (NdWindow *self)
 {
   AdwHeaderBar *header = ADW_HEADER_BAR (adw_header_bar_new ());
   adw_header_bar_set_show_title (header, FALSE);
-  gtk_widget_add_css_class (GTK_WIDGET (header), "pizarra-header");
+  gtk_widget_add_css_class (GTK_WIDGET (header), "emite-header");
   GtkWidget *brand = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 9);
   GtkWidget *logo = gtk_image_new_from_icon_name ("video-display-symbolic");
   gtk_image_set_pixel_size (GTK_IMAGE (logo), 18);
   gtk_widget_set_valign (logo, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (logo, "pizarra-brand-icon");
+  gtk_widget_add_css_class (logo, "emite-brand-icon");
   gtk_box_append (GTK_BOX (brand), logo);
-  gtk_box_append (GTK_BOX (brand), left_label ("Emite", "pizarra-wordmark"));
+  gtk_box_append (GTK_BOX (brand), left_label ("Emite", "emite-wordmark"));
   adw_header_bar_pack_start (header, brand);
 
   self->settings_button = gtk_button_new ();
@@ -4234,7 +4249,7 @@ make_header (NdWindow *self)
   adw_button_content_set_label (content, "Ajustes");
   gtk_button_set_child (GTK_BUTTON (self->settings_button), GTK_WIDGET (content));
   gtk_widget_set_tooltip_text (self->settings_button, "Ajustes de emisión (Ctrl+,)");
-  gtk_widget_add_css_class (self->settings_button, "pizarra-settings");
+  gtk_widget_add_css_class (self->settings_button, "emite-settings");
   adw_header_bar_pack_end (header, self->settings_button);
   g_signal_connect (self->settings_button, "clicked", G_CALLBACK (open_settings), self);
   return GTK_WIDGET (header);
@@ -4243,27 +4258,27 @@ make_header (NdWindow *self)
 static void
 compact_layout_applied (AdwBreakpoint *breakpoint, NdWindow *self)
 {
-  gtk_widget_add_css_class (GTK_WIDGET (self), "pizarra-compact");
+  gtk_widget_add_css_class (GTK_WIDGET (self), "emite-compact");
 }
 
 static void
 compact_layout_unapplied (AdwBreakpoint *breakpoint, NdWindow *self)
 {
-  gtk_widget_remove_css_class (GTK_WIDGET (self), "pizarra-compact");
+  gtk_widget_remove_css_class (GTK_WIDGET (self), "emite-compact");
 }
 
 static void
 appearance_changed (AdwStyleManager *manager, GParamSpec *pspec, NdWindow *self)
 {
   if (adw_style_manager_get_dark (manager) && !adw_style_manager_get_high_contrast (manager))
-    gtk_widget_add_css_class (GTK_WIDGET (self), "pizarra-obsidian");
+    gtk_widget_add_css_class (GTK_WIDGET (self), "emite-obsidian");
   else
-    gtk_widget_remove_css_class (GTK_WIDGET (self), "pizarra-obsidian");
+    gtk_widget_remove_css_class (GTK_WIDGET (self), "emite-obsidian");
 
   if (adw_style_manager_get_high_contrast (manager))
-    gtk_widget_add_css_class (GTK_WIDGET (self), "pizarra-high-contrast");
+    gtk_widget_add_css_class (GTK_WIDGET (self), "emite-high-contrast");
   else
-    gtk_widget_remove_css_class (GTK_WIDGET (self), "pizarra-high-contrast");
+    gtk_widget_remove_css_class (GTK_WIDGET (self), "emite-high-contrast");
 }
 
 static void
@@ -4294,16 +4309,16 @@ watch_window (GtkWidget *widget, NdWindow *self)
 static void
 gnome_nd_window_init (NdWindow *self)
 {
-  self->options_path = g_build_filename (g_get_user_config_dir (), "pizarra", "aula.ini", NULL);
+  self->options_path = emite_config_path ("aula.ini");
   self->options = nd_options_load (self->options_path);
   self->sharing = nd_sharing1_skeleton_new ();
   GDBusConnection *bus = g_application_get_dbus_connection (g_application_get_default ());
   g_autoptr(GError) error = NULL;
   if (bus && !g_dbus_interface_skeleton_export (G_DBUS_INTERFACE_SKELETON (self->sharing),
-                                               bus, "/local/pizarra/Pizarra/Sharing", &error))
+                                               bus, "/local/emite/Emite/Sharing", &error))
     g_warning ("Error al publicar el estado de emisión: %s", error->message);
 
-  self->test_mode = g_strcmp0 (g_getenv ("PIZARRA_TEST_MODE"), "1") == 0;
+  self->test_mode = g_strcmp0 (g_getenv ("EMITE_TEST_MODE"), "1") == 0;
   install_classroom_keys (GTK_WIDGET (self), self);
   if (bus)
     self->tray = nd_tray_new (bus, tray_action, self);
@@ -4311,10 +4326,10 @@ gnome_nd_window_init (NdWindow *self)
   gtk_window_set_default_size (GTK_WINDOW (self), 882, 582);
   gtk_widget_set_size_request (GTK_WIDGET (self), 360, 400);
   g_autoptr(GtkCssProvider) css = gtk_css_provider_new ();
-  gtk_css_provider_load_from_resource (css, "/local/pizarra/pizarra.css");
+  gtk_css_provider_load_from_resource (css, "/local/emite/emite.css");
   gtk_style_context_add_provider_for_display (gtk_widget_get_display (GTK_WIDGET (self)),
     GTK_STYLE_PROVIDER (css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  gtk_widget_add_css_class (GTK_WIDGET (self), "pizarra-window");
+  gtk_widget_add_css_class (GTK_WIDGET (self), "emite-window");
   AdwStyleManager *style_manager = adw_style_manager_get_for_display (gtk_widget_get_display (GTK_WIDGET (self)));
   g_signal_connect_object (style_manager, "notify::dark",
                            G_CALLBACK (appearance_changed), self, 0);

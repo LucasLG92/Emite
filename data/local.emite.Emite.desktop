@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Emite
 Comment=Comparte una ventana o pantalla con otros dispositivos
-Exec=pizarra
+Exec=emite
 Icon=video-display
 Terminal=false
 Type=Application
