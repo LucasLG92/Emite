@@ -1325,7 +1325,7 @@ update_stream_state (NdWindow *self)
         show_error (self, "Google Cast necesita acceso al vídeo",
                     g_file_test (LAN_FIREWALL_HELPER, G_FILE_TEST_IS_EXECUTABLE) ?
                     "Vuelve a intentarlo y autoriza la conexión en el diálogo de KDE." :
-                    "Instala pizarra-network-helper y vuelve a intentar la conexión.");
+                    "Instala el paquete emite-network-helper y vuelve a intentar la conexión.");
       else if (ND_IS_CC_SINK (self->stream))
         {
           NdCCSinkError reason = nd_cc_sink_get_last_error (ND_CC_SINK (self->stream));
