@@ -2,7 +2,7 @@
 
 # Emite user guide
 
-[Install Emite](../README.md#installation) on Arch Linux or CachyOS. Open **Emite** from the app menu or run `pizarra`. The labels below match the Spanish controls in the screenshots.
+[Install Emite](../README.md#installation) on Arch Linux or CachyOS. Open **Emite** from the app menu or run `emite`. The labels below match the Spanish controls in the screenshots.
 
 ## Share a window or screen
 
@@ -33,7 +33,7 @@ Press `Ctrl + Shift + M` to open **Mini**. Closing the toolbar restores the main
 - **Privacidad** shows a neutral card and mutes audio. Capture continues and buffered frames may still play. Verify the output before opening private material. Stop sharing if the AirPlay engine cannot hide the output.
 - **Cambiar de ventana** is available for single-window Miracast and native Google Cast sessions without secondary viewers. Choose the new window in the portal and resume manually. Cancelling leaves the previous window paused. With multiple outputs, stop and start again.
 
-Star a display to recognize it later. The star neither authenticates the receiver nor connects automatically. Emite stores preferences in `~/.config/pizarra/aula.ini` by default. Audio preferences are opt-in. Capture permissions, PINs and links are never saved there.
+Star a display to recognize it later. The star neither authenticates the receiver nor connects automatically. Emite stores preferences in `~/.config/emite/aula.ini` by default. Audio preferences are opt-in. Capture permissions, PINs and links are never saved there.
 
 ## Apple TV and AirPlay
 
@@ -53,9 +53,9 @@ Some boards use **AirPlay · Vídeo en directo**. Emite tries continuous video f
 
 ### Performance and logs
 
-Open **Diagnóstico en directo** to inspect capture, encoding, CPU and memory. Video bitrate excludes audio and network overhead. The **Docente** battery option adapts the next session when unplugged. For NVIDIA, run `G_MESSAGES_DEBUG=Gnd pizarra` and look for `NVIDIA CUDA` and `nvh264enc`. CPU scaling can still feed NVENC when CUDA scaling is unavailable.
+Open **Diagnóstico en directo** to inspect capture, encoding, CPU and memory. Video bitrate excludes audio and network overhead. The **Docente** battery option adapts the next session when unplugged. For NVIDIA, run `G_MESSAGES_DEBUG=Gnd emite` and look for `NVIDIA CUDA` and `nvh264enc`. CPU scaling can still feed NVENC when CUDA scaling is unavailable.
 
-If a moving image stalls, click **Registrar un fallo de imagen** at that moment. Open **Ajustes de emisión → Diagnóstico → Abrir carpeta de registros**. The last ten attempts are kept under `$XDG_STATE_HOME/pizarra/emisiones`, normally `~/.local/state/pizarra/emisiones`, with samples every five seconds.
+If a moving image stalls, click **Registrar un fallo de imagen** at that moment. Open **Ajustes de emisión → Diagnóstico → Abrir carpeta de registros**. The last ten attempts are kept under `$XDG_STATE_HOME/emite/emisiones`, normally `~/.local/state/emite/emisiones`, with samples every five seconds.
 
 For direct Cast, compare `captura`, `codificados` and `bytes_socket`. For Chrome, inspect `CHROME` entries. For AirPlay, compare `enviados` with `feedback`. A value of `-1` means a measurement is unavailable. A static slide can stop producing capture buffers. Change slides and check the receiver directly to confirm playback.
 

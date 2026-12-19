@@ -14,6 +14,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  update-notes:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release-notes:')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the named assets before updating release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)"
+          notes=".github/releases/$tag.md"
+          gh release view "$tag" --json assets --jq '.assets[].name' > assets.txt
+          grep -oE "releases/download/$tag/[A-Za-z0-9._-]+" "$notes" | cut -d/ -f4 | sort -u > required.txt
+          while read -r file; do grep -Fx "$file" assets.txt; done < required.txt
+          gh release edit "$tag" --notes-file "$notes"
+
   verify:
     if: >-
       github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: v'))

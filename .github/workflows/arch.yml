@@ -82,26 +82,3 @@ jobs:
           tar -tzf "$base-source.tar.gz" "$base/meson.build" "$base/packaging/arch/PKGBUILD" "$base/src/app/main.c"
           sha256sum *.pkg.tar.zst "$base-source.tar.gz" > "$base-SHA256SUMS"
           gh release upload "v$version" *.pkg.tar.zst "$base-source.tar.gz" "$base-SHA256SUMS"
-
-  repair-arch-source:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.before == '5afe201a68b5a973896269fbf80a8c2c27b8f417'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 5afe201a68b5a973896269fbf80a8c2c27b8f417
-          persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          base=emite-0.9.20-2
-          gh release download v0.9.20 -p 'emite-*-2-x86_64.pkg.tar.zst' -p "$base-SHA256SUMS" -p "$base-source.tar.gz"
-          sha256sum -c "$base-SHA256SUMS"
-          echo "b168723389ff2dc21010e755d53f8a96a6fef320800218d166414f9a6cde279c  $base-source.tar.gz" | sha256sum -c -
-          git archive --prefix="$base/" -o "$base-source.tar.gz" HEAD
-          tar -tzf "$base-source.tar.gz" "$base/meson.build" "$base/packaging/arch/PKGBUILD" "$base/src/app/main.c"
-          sha256sum emite-*-2-x86_64.pkg.tar.zst "$base-source.tar.gz" > "$base-SHA256SUMS"
-          gh release upload v0.9.20 "$base-source.tar.gz" "$base-SHA256SUMS" --clobber

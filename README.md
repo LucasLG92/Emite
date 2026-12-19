@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite for Windows and Arch Linux · Share a window with a classroom display and a phone"></p>
 
-<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe"><strong>Download Windows x64 (.exe)</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst"><strong>Download Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Release notes</a></p>
+<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe"><strong>Download Windows x64 (.exe)</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst"><strong>Download Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Release notes</a></p>
 
 # Emite · Screen sharing for Linux and Windows
 
@@ -11,9 +11,9 @@ Cast a single window to a classroom display over **Miracast, Google Cast or AirP
 | [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
 |:---:|:---:|
 | ![Emite on Arch with simulated receivers](docs/img/inicio.png) | ![Emite on Windows with One window selected and system audio off](docs/img/windows-en.png) |
-| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
+| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
-[Verify downloads with SHA-256](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Source code](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-source.tar.gz) · [Linux guide](docs/guide.md)
+[SHA-256 · Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) · [SHA-256 · ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Arch source](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz) · [Linux guide](docs/guide.md)
 
 **Windows** · Run the installer and open Emite from the Start menu. For the portable version, extract the entire ZIP and open `Emite.exe`. Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
 
@@ -66,14 +66,16 @@ Emite uses GTK 4, Libadwaita, PipeWire and GStreamer. Rust code controls frame p
 
 You need PipeWire and a desktop portal. Use `xdg-desktop-portal-kde` on Plasma or `xdg-desktop-portal-gnome` on GNOME.
 
-Save the [Emite 0.9.20 package](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) in the same folder. Open a terminal there and run
+Save the [Emite 0.9.20 package](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) and [emite-0.9.20-2-SHA256SUMS](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) in the same folder. Open a terminal there and run
 
 ```bash
-grep -F '  pizarra-0.9.20-1-x86_64.pkg.tar.zst' SHA256SUMS | sha256sum -c - &&
-  sudo pacman -U ./pizarra-0.9.20-1-x86_64.pkg.tar.zst
+grep -F '  emite-0.9.20-2-x86_64.pkg.tar.zst' emite-0.9.20-2-SHA256SUMS | sha256sum -c - &&
+  sudo pacman -U ./emite-0.9.20-2-x86_64.pkg.tar.zst
 ```
 
-Open **Emite** from the app menu or run `pizarra`. The optional [network helper](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-miracast-helper-0.9.20-1-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-source.tar.gz).
+Open **Emite** from the app menu or run `emite`. The optional [network helper](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-network-helper-0.9.20-2-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz).
+
+If you already use the optional helper, upgrade both packages together with `sudo pacman -U ./emite-0.9.20-2-x86_64.pkg.tar.zst ./emite-network-helper-0.9.20-2-x86_64.pkg.tar.zst`. Confirm replacement of the previous packages.
 
 ## Build
 
@@ -103,7 +105,7 @@ Read the [troubleshooting guide](docs/guide.md#troubleshooting) before [opening 
 
 Emite is an independent adaptation of [GNOME Network Displays 0.99.0](https://gitlab.gnome.org/GNOME/gnome-network-displays/-/commit/eba3ce5dada5f6065e77041c973e73e3c2886bfd). It retains the original author notices and [GPL license](COPYING). It is unaffiliated with the GNOME project.
 
-- AirPlay uses [Doubletake 0.6.0](https://github.com/omarroth/doubletake) with [Emite patches](data/doubletake-0.6.0-pizarra.patch). Its licenses are in the [source archive](packaging/arch/doubletake-0.6.0.tar.gz).
+- AirPlay uses [Doubletake 0.6.0](https://github.com/omarroth/doubletake) with [Emite patches](data/doubletake-0.6.0-emite-airplay.patch). Its licenses are in the [source archive](packaging/arch/doubletake-0.6.0.tar.gz).
 - Browser playback uses [hls.js](https://github.com/video-dev/hls.js). See the [license notices](data/lan/LICENSE.hls.js).
 - Product and protocol names belong to their respective owners.
 

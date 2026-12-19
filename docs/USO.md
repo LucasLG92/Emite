@@ -8,7 +8,7 @@ En algunas pizarras, Emite selecciona **AirPlay · Vídeo en directo**. Elige la
 
 ## Controles de aula
 
-- Marca la estrella junto a la pantalla para reconocerla al volver a detectarla. Es un distintivo, no autentica al receptor ni inicia conexiones. Los identificadores se almacenan como huellas en `$XDG_CONFIG_HOME/pizarra/aula.ini` (normalmente `~/.config/pizarra/aula.ini`). También se guardan perfil, calidad y fps. El audio solo se recuerda si se activa esa preferencia. No se guardan permisos de captura, PIN ni enlaces.
+- Marca la estrella junto a la pantalla para reconocerla al volver a detectarla. Es un distintivo, no autentica al receptor ni inicia conexiones. Los identificadores se almacenan como huellas en `$XDG_CONFIG_HOME/emite/aula.ini` (normalmente `~/.config/emite/aula.ini`). También se guardan perfil, calidad y fps. El audio solo se recuerda si se activa esa preferencia. No se guardan permisos de captura, PIN ni enlaces.
 - **Ahorro con batería** adapta el perfil Docente al iniciar si el portátil se está descargando. Al volver a enchufarlo, la siguiente emisión recupera el perfil Docente. El resto de perfiles no cambian. La búsqueda de pantallas se pausa al minimizar el selector inicial.
 - **Zoom 2×**: durante una emisión compatible, pulsa la rueda del ratón sobre la ventana de Emite o sobre la barra mini. El receptor verá el centro ampliado. Otro clic central restablece la vista completa. También sirven el botón de zoom y `Ctrl+Mayús+Z`. No se cambia la resolución del escritorio ni se capturan clics de otras aplicaciones. El zoom se bloquea mientras hay una pausa o se proyecta el QR.
 - **Congelar** (`Ctrl+Mayús+F`) mantiene la última imagen disponible y silencia el audio sin cerrar la conexión. Pulsa **Reanudar** o repite el atajo para volver al directo. **Ocultar** sustituye la imagen fija por la tarjeta de privacidad. Congelar no crea una captura independiente en disco. El vídeo HLS puede incluir la imagen fija en segmentos temporales almacenados en disco. Si aún no hay imagen en una salida o no es seguro conservarla, esa salida muestra la tarjeta neutra. Esto no bloquea el portátil. El zoom y la imagen fija requieren vídeo bruto en memoria de sistema; no se fuerzan copias de superficies gráficas opacas.
@@ -22,10 +22,10 @@ En algunas pizarras, Emite selecciona **AirPlay · Vídeo en directo**. Elige la
 Descarga y verifica el paquete siguiendo las [instrucciones de instalación](README.es.md#instalación). Para instalarlo desde la carpeta de descarga, ejecuta
 
 ```bash
-sudo pacman -U ./pizarra-0.9.20-1-x86_64.pkg.tar.zst
+sudo pacman -U ./emite-0.9.20-2-x86_64.pkg.tar.zst
 ```
 
-Abre **Emite** desde el menú de KDE. Si lo prefieres, ejecuta `pizarra` en una terminal.
+Abre **Emite** desde el menú de KDE. Si lo prefieres, ejecuta `emite` en una terminal.
 
 ## Compartir pantalla
 
@@ -43,7 +43,7 @@ Si la pizarra ofrece únicamente **un código de sesión de SMART Mirror**, tend
 
 Activa AirPlay en el televisor y conéctalo a la misma red local IPv4 que el portátil. En Plasma (Wayland), abre Emite y selecciona su fila **AirPlay · Red local**. Elige **Pantalla completa** o **Una ventana** y pulsa **Empezar a compartir**. Confirma primero la ventana o pantalla en KDE. Si el televisor muestra un código, introdúcelo en Emite. El estado cambia a «Emisión en curso» cuando el motor empieza a enviar fotogramas. Puedes dejar una diapositiva quieta y pasar a la siguiente dentro de la misma sesión.
 
-Si UFW está activo, instala `pizarra-miracast-helper` y autoriza la excepción que muestra KDE. El asistente abre temporalmente los puertos UDP 60000–60010 para la dirección del televisor mientras dure la sesión. La compatibilidad depende del receptor y de la versión de AirPlay. La [documentación de Doubletake](https://github.com/omarroth/doubletake/blob/v0.6.0/docs/compatibility.md) detalla los receptores probados por sus autores.
+Si UFW está activo, instala `emite-network-helper` y autoriza la excepción que muestra KDE. El asistente abre temporalmente los puertos UDP 60000–60010 para la dirección del televisor mientras dure la sesión. La compatibilidad depende del receptor y de la versión de AirPlay. La [documentación de Doubletake](https://github.com/omarroth/doubletake/blob/v0.6.0/docs/compatibility.md) detalla los receptores probados por sus autores.
 
 ## Compartir por enlace
 
@@ -86,7 +86,7 @@ En Personalizado, **Fotogramas por segundo** permite elegir 30 fps o 60 fps ante
 
 Emite prioriza la codificación H.264 con NVIDIA NVENC. Cuando GStreamer tiene disponible el escalador CUDA, la NVIDIA también cambia el tamaño y convierte el color. El vídeo conserva sus proporciones y pasa del escalador al codificador en memoria de GPU. El escalador requiere el componente [NVIDIA NVRTC](https://docs.nvidia.com/cuda/nvrtc/), que se puede instalar por separado.
 
-Si el escalador CUDA no está disponible, Emite usa la CPU para preparar la imagen y conserva NVENC para codificarla. Para comprobar qué se está usando, ejecuta `G_MESSAGES_DEBUG=Gnd pizarra` y busca `NVIDIA CUDA` y `nvh264enc` al conectar.
+Si el escalador CUDA no está disponible, Emite usa la CPU para preparar la imagen y conserva NVENC para codificarla. Para comprobar qué se está usando, ejecuta `G_MESSAGES_DEBUG=Gnd emite` y busca `NVIDIA CUDA` y `nvh264enc` al conectar.
 
 ## Si la pizarra no aparece o no conecta
 
@@ -94,7 +94,7 @@ Si el escalador CUDA no está disponible, Emite usa la CPU para preparar la imag
 - **Miracast por Wi‑Fi Direct** usa un adaptador compatible gestionado por NetworkManager con `wpa_supplicant`. `nmcli device status` debe mostrar un dispositivo de tipo `wifi-p2p`.
 - **Detección por red local** requiere `avahi-daemon` activo y una red que permita el descubrimiento mDNS entre los equipos. Algunas redes de invitados aíslan a sus clientes.
 - **No se pudo establecer Wi-Fi Direct** indica que falló la negociación inicial de Miracast. Abre **Compartir pantalla** en la pizarra y revisa si muestra una solicitud de conexión.
-- **Google Cast detrás de UFW**. Emite solicita autorización en KDE con el asistente `pizarra-miracast-helper`. La excepción se aplica temporalmente al único puerto de vídeo de la sesión, y el servidor HTTP solo entrega vídeo al receptor elegido.
+- **Google Cast detrás de UFW**. Emite solicita autorización en KDE con el asistente `emite-network-helper`. La excepción se aplica temporalmente al único puerto de vídeo de la sesión, y el servidor HTTP solo entrega vídeo al receptor elegido.
 - Google Cast envía H.264 en MP4 fragmentado. Si la pizarra rechaza el reproductor estándar, Emite conserva la fuente que ya elegiste en KDE y usa la duplicación de pestañas de Google Chrome. Chrome necesita estar instalado. Para los receptores descubiertos, Emite localiza el identificador del dispositivo e inicia la duplicación en un perfil temporal. Si hay dos dispositivos con el mismo nombre, la pizarra está ocupada o se añadió por IP, **Abrir el vídeo en Chrome** permite seleccionarla manualmente desde **Enviar pestaña**. El vídeo del perfil temporal permanece en el portátil hasta establecer la duplicación. El enlace para otros navegadores requiere activar **Acceso para el alumnado**. [Formatos admitidos por Google Cast](https://developers.google.com/cast/docs/media) · [Duplicación de pestañas en Chromium](https://chromedevtools.github.io/devtools-protocol/tot/Cast/#method-startTabMirroring)
 - **Probar WebM a 720p** está disponible si Google Cast no puede preparar o reproducir el vídeo. Ese intento usa VP8 a 30 fps. **Reintentar** conserva el destino y vuelve a pedir la fuente en KDE. **Usar enlace** preselecciona la invitación para un navegador de la misma red. El usuario confirma el inicio en Emite.
 
@@ -102,7 +102,7 @@ Si el escalador CUDA no está disponible, Emite usa la CPU para preparar la imag
 
 Si la imagen se queda quieta cuando debería cambiar, pulsa **Registrar un fallo de imagen** en Emite. Puedes seguir proyectando y marcar otro momento si vuelve a pasar. Después, abre **Ajustes de emisión → Diagnóstico → Abrir carpeta de registros**. El archivo de la hora de la prueba contiene la marca y una muestra tomada en ese instante.
 
-Emite guarda automáticamente los diez últimos intentos en `$XDG_STATE_HOME/pizarra/emisiones` (habitualmente `~/.local/state/pizarra/emisiones`). Cada archivo incluye la versión, el protocolo, los ajustes de vídeo, los cambios de estado y una muestra cada cinco segundos. Se escribe durante la emisión. Si la aplicación termina de golpe, las líneas anteriores siguen disponibles. Los archivos son privados para el usuario y contienen contadores y eventos técnicos. Se omiten el contenido de la pantalla, el audio, el título de la ventana, las direcciones de red, los enlaces y los códigos de acceso.
+Emite guarda automáticamente los diez últimos intentos en `$XDG_STATE_HOME/emite/emisiones` (habitualmente `~/.local/state/emite/emisiones`). Cada archivo incluye la versión, el protocolo, los ajustes de vídeo, los cambios de estado y una muestra cada cinco segundos. Se escribe durante la emisión. Si la aplicación termina de golpe, las líneas anteriores siguen disponibles. Los archivos son privados para el usuario y contienen contadores y eventos técnicos. Se omiten el contenido de la pantalla, el audio, el título de la ventana, las direcciones de red, los enlaces y los códigos de acceso.
 
 En **Google Cast directo**, compara `captura` (búferes de entrada antes de repetir imágenes), `codificados` y `bytes_socket`. También se anotan las peticiones de vídeo, los clientes conectados y el último estado de reproducción comunicado por la pizarra. El contador de bytes puede reiniciarse al reconectar. En **duplicación con Chrome**, las líneas `CHROME` muestran el avance del vídeo en la pestaña controlada por Emite y los fotogramas descartados.
 
