@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite for Windows and Arch Linux · Share a window with a classroom display and a phone"></p>
 
-<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip"><strong>Download Windows x64</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst"><strong>Download Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Release notes</a></p>
+<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe"><strong>Download Windows x64 (.exe)</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst"><strong>Download Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Release notes</a></p>
 
 # Emite · Screen sharing for Linux and Windows
 
@@ -11,11 +11,11 @@ Cast a single window to a classroom display over **Miracast, Google Cast or AirP
 | [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
 |:---:|:---:|
 | ![Emite on Arch with simulated receivers](docs/img/inicio.png) | ![Emite on Windows with One window selected and system audio off](docs/img/windows-en.png) |
-| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst) | [**Download · ZIP**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
+| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/pizarra-0.9.20-1-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
-[Verify downloads with SHA-256](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [Source code](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-source.tar.gz) · [Linux guide](docs/guide.md)
+[Verify downloads with SHA-256](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Source code](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-source.tar.gz) · [Linux guide](docs/guide.md)
 
-**Windows** · Extract the entire ZIP and open `Emite.exe`. Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
+**Windows** · Run the installer and open Emite from the Start menu. For the portable version, extract the entire ZIP and open `Emite.exe`. Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
 
 ## Start a lesson on Linux
 

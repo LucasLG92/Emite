@@ -4,7 +4,9 @@
 
 ## English
 
-[Download Emite 0.9.20 for Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extract the entire ZIP and open **Emite.exe**. Keep the runtime folder and QRCoder.dll next to the executable.
+[Install Emite for Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) and open it from Start.
+
+[Download the portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extract the entire ZIP and open **Emite.exe**. Keep the runtime folder and QRCoder.dll next to the executable.
 
 1. Choose **Share by link** or a wireless destination. Selecting Google Cast or AirPlay starts discovery. Use **Add by IP** to enter an address directly.
 2. Select **One window** or **Full screen** and decide whether to share system audio. Check the summary at the bottom.
@@ -27,7 +29,9 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ## Español
 
-[Descarga Emite 0.9.20 para Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extrae todo el ZIP y abre **Emite.exe**. Conserva la carpeta runtime y QRCoder.dll junto al ejecutable.
+[Instala Emite para Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) y ábrelo desde Inicio.
+
+[Descarga el ZIP portátil](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extrae todo el ZIP y abre **Emite.exe**. Conserva la carpeta runtime y QRCoder.dll junto al ejecutable.
 
 1. Elige **Compartir por enlace** o un destino inalámbrico. Google Cast y AirPlay inician la búsqueda al seleccionarlos. Usa **Añadir por IP** para indicar una dirección directamente.
 2. Elige **Una ventana** o **Pantalla completa** y decide si quieres compartir el audio. Comprueba el resumen inferior.
