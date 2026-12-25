@@ -19,6 +19,8 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
+      - name: Test browser viewer recovery
+        run: node --test windows/viewer.test.cjs
       - name: Build and test Emite x64
         shell: pwsh
         run: ./windows/build.ps1

@@ -1,21 +1,32 @@
-<p align="center"><a href="../README.md">English</a> &nbsp; / &nbsp; <strong>Español</strong></p>
+<p align="center"><a href="../README.md">English</a> &nbsp; / &nbsp; <strong>Español</strong> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">v0.9.20</a></p>
 
 <p align="center"><img src="img/emite.svg" width="100%" alt="Emite para Windows y Arch Linux · Comparte una ventana con la pizarra y el móvil"></p>
 
-<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe"><strong>Descargar Windows x64 (.exe)</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst"><strong>Descargar Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Notas de la versión</a></p>
+<p align="center"><a href="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml/badge.svg?branch=main" alt="Arch Linux"></a> <a href="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a></p>
 
-# Emite · Compartir pantalla en Linux y Windows
+# Emite · Compartir pantalla en el aula con Windows y Linux
 
-Proyecta una ventana en la pizarra por **Miracast, Google Cast o AirPlay**. El alumnado puede seguir la clase en el navegador escaneando un QR, sin instalar nada. También puedes compartir solo por la red local si el aula no tiene pizarra.
+Proyecta una ventana y deja tus notas en el portátil. El alumnado puede escanear un **código QR** y seguir la clase desde el navegador en la misma red, incluso en aulas sin proyector.
 
 | [Arch Linux y CachyOS](#instalación) | [Windows 10 y 11 x64](../windows/README.md#español) |
 |:---:|:---:|
 | ![Emite en Arch con receptores de prueba](img/inicio.png) | ![Emite en Windows con Una ventana seleccionada y el audio apagado](img/windows-es.png) |
 | [**Descargar · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) | [**Instalador · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [ZIP portátil](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
-[SHA-256 · Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) · [SHA-256 · ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Código fuente de Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz) · [Guía de Linux](USO.md)
+[Guía de Linux](USO.md) · [Guía de Windows](../windows/README.md#español) · [Compatibilidad](#compatibilidad)
 
-**Windows** · Ejecuta el instalador y abre Emite desde el menú Inicio. Para la versión portátil, extrae todo el ZIP y abre `Emite.exe`. Elige el destino y qué compartir en la misma pantalla. Revisa el resumen inferior antes de confirmar. Durante la emisión puedes copiar el enlace, mostrar el QR y abrir Mini. [Guía de Windows y límites de compatibilidad](../windows/README.md#español).
+<details>
+<summary>Verificar descargas y obtener el código fuente</summary>
+
+[SHA-256 · Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) · [SHA-256 · ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Código fuente de Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz)
+
+</details>
+
+## Empezar en Windows
+
+1. Ejecuta el instalador y abre **Emite** desde Inicio. Si usas la edición portátil, extrae el ZIP completo y abre `Emite.exe`.
+2. Selecciona **Compartir por enlace** o un receptor y elige **Una ventana** o **Pantalla completa**. El audio del sistema es opcional e incluye las notificaciones.
+3. Pulsa **Empezar a compartir**, elige la fuente y confirma. Muestra el QR o usa **Copiar enlace**.
 
 ## Una clase con Emite en Linux
 
@@ -40,12 +51,14 @@ Proyecta una ventana en la pizarra por **Miracast, Google Cast o AirPlay**. El a
 
 ## Compatibilidad
 
-| Destino | Conexión y requisitos |
-|---|---|
-| **Miracast** | Wi-Fi Direct con NetworkManager y adaptador compatible, o Miracast por red local cuando el receptor lo admite. |
-| **Google Cast** | Red local. Incluye alternativas de reproducción para receptores con formatos limitados. La duplicación de pestaña necesita Chrome. |
-| **AirPlay** | Red local y receptor compatible. La autenticación, el audio y los controles varían según el modelo. |
-| **Navegador** | Vídeo HLS por HTTP en la red local IPv4. El codificador de una invitación independiente se prepara al entrar el primer espectador. |
+| Destino | Arch Linux / CachyOS | Windows 10 / 11 |
+|---|---|---|
+| **Miracast** | NetworkManager con Wi-Fi Direct o un receptor compatible por red local | Conecta con `Win + K`, elige **Extender** y actualiza las pantallas en Emite |
+| **Google Cast** | Red local. La alternativa de duplicar una pestaña requiere Chrome | Busca el receptor o introduce su IP. Requiere H.264 sobre HLS |
+| **AirPlay** | Las funciones y la autenticación dependen del receptor | Solo vídeo clásico. Sin emparejamiento, PIN ni duplicación AirPlay 2 |
+| **Navegador** | QR o enlace con PIN de cuatro cifras | QR o enlace directo. Activa el sonido en el reproductor |
+
+**El audio de Miracast en Windows** depende de la salida de sonido del sistema. Aunque silencies la emisión web, la pantalla inalámbrica puede seguir sonando.
 
 El enlace está pensado para **redes de confianza**, no para exponer el servidor a Internet. El QR y el enlace dan acceso a la sesión: compártelos solo con los destinatarios previstos. La compatibilidad con receptores físicos debe comprobarse en cada entorno.
 

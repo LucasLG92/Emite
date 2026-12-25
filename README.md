@@ -1,21 +1,32 @@
-<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="docs/README.es.md">Español</a></p>
+<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">v0.9.20</a></p>
 
 <p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite for Windows and Arch Linux · Share a window with a classroom display and a phone"></p>
 
-<p align="center"><a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe"><strong>Download Windows x64 (.exe)</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst"><strong>Download Arch Linux</strong></a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">Release notes</a></p>
+<p align="center"><a href="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml/badge.svg?branch=main" alt="Arch Linux"></a> <a href="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a></p>
 
-# Emite · Screen sharing for Linux and Windows
+# Emite · Classroom screen sharing for Windows and Linux
 
-Cast a single window to a classroom display over **Miracast, Google Cast or AirPlay**. Students can scan a QR code to follow along in their browsers without installing an app. No display in the room? Share directly over the local network.
+Show one window on the classroom display while keeping your notes on your laptop. Students can scan a **QR code** and watch in a browser on the same network, even in a room without a projector.
 
 | [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
 |:---:|:---:|
 | ![Emite on Arch with simulated receivers](docs/img/inicio.png) | ![Emite on Windows with One window selected and system audio off](docs/img/windows-en.png) |
 | [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
-[SHA-256 · Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) · [SHA-256 · ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Arch source](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz) · [Linux guide](docs/guide.md)
+[Linux guide](docs/guide.md) · [Windows guide](windows/README.md#english) · [Compatibility](#compatibility)
 
-**Windows** · Run the installer and open Emite from the Start menu. For the portable version, extract the entire ZIP and open `Emite.exe`. Pick a destination and source side by side, then review the summary before sharing. During a session you can copy the link, show the QR code and switch to Mini. [Windows guide and compatibility limits](windows/README.md#english).
+<details>
+<summary>Verify downloads and get the source code</summary>
+
+[SHA-256 · Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) · [SHA-256 · ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Arch source](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz)
+
+</details>
+
+## Start sharing on Windows
+
+1. Run the installer and open **Emite** from Start. For the portable edition, extract the full ZIP and run `Emite.exe`.
+2. Select **Share by link** or a receiver, then **One window** or **Full screen**. Optional system audio includes notifications.
+3. Click **Start sharing**, select the source and confirm. Show the QR code or use **Copy link**.
 
 ## Start a lesson on Linux
 
@@ -40,12 +51,14 @@ Cast a single window to a classroom display over **Miracast, Google Cast or AirP
 
 ## Compatibility
 
-| Destination | What you need |
-|---|---|
-| **Miracast** | A Wi-Fi Direct adapter managed by NetworkManager, or a receiver that supports Miracast over LAN. |
-| **Google Cast** | A shared local network. The tab mirroring fallback requires Google Chrome. |
-| **AirPlay** | A compatible receiver on the local network. Authentication, audio and controls vary by model. |
-| **Web browser** | An IPv4 LAN for HLS video over HTTP. In link-only mode, encoding starts when the first viewer connects. |
+| Destination | Arch Linux / CachyOS | Windows 10 / 11 |
+|---|---|---|
+| **Miracast** | NetworkManager with Wi-Fi Direct or a compatible LAN receiver | Connect with `Win + K`, select **Extend**, then refresh displays in Emite |
+| **Google Cast** | Local network. Tab mirroring fallback requires Chrome | Discover or enter an IP address. Requires H.264 over HLS |
+| **AirPlay** | Features and authentication depend on the receiver | Classic video only. No pairing, PIN or AirPlay 2 mirroring |
+| **Browser** | QR or link with a four-digit PIN | QR or direct link. Unmute in the player for audio |
+
+**Miracast audio on Windows** follows the Windows audio output. Muting the web stream may leave the wireless display audible.
 
 Use a trusted network. Keep the link and QR code within the class and keep the server off the public internet. Test your display before the lesson.
 

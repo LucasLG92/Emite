@@ -4,33 +4,106 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Emite</title>
 <style>
-body{margin:0;background:#10232a;color:#a6f1dc;font:16px system-ui;display:grid;place-items:center;height:100dvh}
-video{width:100%;height:100%;position:absolute;object-fit:contain}
-p{z-index:1;pointer-events:none;background:#10232acc;padding:12px;border-radius:10px}
+body{margin:0;background:#101b1e;color:#eef8f6;font:17px/1.5 system-ui;display:grid;place-items:center;min-height:100vh;min-height:100dvh}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+section{position:relative;text-align:center;padding:1.6rem;max-width:22rem;margin:1rem;background:#173236;border:1px solid #315455;border-radius:20px}
+strong{font-size:1.5rem;color:#82eed3}
+button{color:#10232a;background:#82eed3;border:0;border-radius:2rem;font:inherit;font-weight:600;padding:.65rem 1.4rem;cursor:pointer}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
 </style>
-<video playsinline muted autoplay controls></video>
-<p>Emite · Connecting / Conectando</p>
+<video playsinline muted controls></video>
+<section>
+  <strong>Emite</strong>
+  <p role="status"></p>
+  <button hidden></button>
+</section>
 <script src="hls.min.js"></script>
 <script>
-const video = document.querySelector('video'), label = document.querySelector('p');
-let hls, retry;
-function wait(){
-  clearTimeout(retry);
-  label.hidden=false;
-  if(hls) {hls.destroy(); hls=null}
-  video.removeAttribute('src'); video.load();
-  retry=setTimeout(play,2000);
+const video = document.querySelector('video');
+const panel = document.querySelector('section');
+const label = document.querySelector('p');
+const button = document.querySelector('button');
+const es = /^es\b/i.test(navigator.language);
+document.documentElement.lang = es ? 'es' : 'en';
+video.setAttribute('aria-label', es ? 'Emisión de Emite' : 'Emite live stream');
+const retry = es ? 'Volver a intentar' : 'Try again';
+let hls, timer, generation = 0, failures = 0;
+
+function show(message, action, callback) {
+  panel.hidden = false;
+  label.textContent = message;
+  button.hidden = !action;
+  button.textContent = action || '';
+  button.onclick = callback || null;
 }
-function play(){
-  if(window.Hls && Hls.isSupported()){
-    hls=new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,maxBufferLength:6});
-    hls.on(Hls.Events.ERROR,(_,error)=>{if(error.fatal)wait()});
-    hls.loadSource('video.m3u8'); hls.attachMedia(video);
-  }else if(video.canPlayType('application/vnd.apple.mpegurl')){
-    video.onerror=wait; video.src='video.m3u8';
-  }else label.textContent='HLS unavailable / HLS no disponible';
+
+function disconnect() {
+  generation++;
+  clearTimeout(timer);
+  video.onerror = video.onplaying = video.onwaiting = video.onpause = video.onended = null;
+  if (hls) { hls.destroy(); hls = null; }
+  video.removeAttribute('src');
+  video.load();
 }
-video.onplaying=()=>label.hidden=true;
-play();
+
+function recover(id) {
+  if (id !== generation) return;
+  disconnect();
+  if (++failures <= 3) {
+    show(es ? 'Reconectando…' : 'Reconnecting…');
+    timer = setTimeout(connect, 1000 * 2 ** (failures - 1));
+  } else {
+    show(es ? 'Comprueba la red y confirma que la emisión sigue activa.' :
+      'Check your connection and make sure the stream is still live.',
+      retry, () => { failures = 0; connect(); });
+  }
+}
+
+function start(id) {
+  show(es ? 'Conectando…' : 'Connecting…');
+  clearTimeout(timer);
+  timer = setTimeout(() => recover(id), 15000);
+  video.play().catch(error => {
+    if (id !== generation) return;
+    if (error.name !== 'NotAllowedError') return recover(id);
+    clearTimeout(timer);
+    show(es ? 'Pulsa para ver la emisión.' : 'Press play to watch the stream.',
+      es ? 'Reproducir' : 'Play', () => start(id));
+  });
+}
+
+function connect() {
+  const id = ++generation;
+  if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,maxBufferLength:6});
+    hls.on(Hls.Events.ERROR, (_, error) => { if (error.fatal) recover(id); });
+    hls.loadSource('video.m3u8');
+    if (generation === id) hls.attachMedia(video);
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = 'video.m3u8';
+  } else {
+    show(es ? 'Este navegador no admite vídeo HLS.' : 'This browser cannot play HLS video.');
+    return;
+  }
+  if (generation !== id) return;
+  video.onerror = () => { if (video.error) recover(id); };
+  video.onended = () => {
+    disconnect();
+    show(es ? 'La emisión ha terminado.' : 'The stream has ended.', retry, connect);
+  };
+  video.onplaying = () => {
+    clearTimeout(timer);
+    failures = 0;
+    panel.hidden = true;
+  };
+  video.onwaiting = () => {
+    if (video.paused) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => recover(id), 15000);
+  };
+  video.onpause = () => { if (panel.hidden) clearTimeout(timer); };
+  start(id);
+}
+connect();
 </script>
 </html>
