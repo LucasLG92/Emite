@@ -1,16 +1,15 @@
-<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">v0.9.20</a></p>
+<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml/badge.svg?branch=main" alt="Arch Linux"></a> <a href="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a></p>
 
-<p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite for Windows and Arch Linux · Share a window with a classroom display and a phone"></p>
+<p align="center"><img src="docs/img/emite-en.svg" width="100%" alt="Emite for Windows and Arch Linux · One presentation on a laptop, display and phone"></p>
 
-<p align="center"><a href="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml/badge.svg?branch=main" alt="Arch Linux"></a> <a href="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a></p>
+# Emite · Screen sharing for Windows and Arch Linux
 
-# Emite · Classroom screen sharing for Windows and Linux
+Show one window on the classroom display and keep your notes on your laptop. Emite works with **Miracast, Google Cast and AirPlay** receivers. No projector? Students can scan a **QR code** and follow along in a browser on the same network.
 
-Show one window on the classroom display while keeping your notes on your laptop. Students can scan a **QR code** and watch in a browser on the same network, even in a room without a projector.
+## Stable downloads · [v0.9.20](https://github.com/LucasLG92/Emite/releases/tag/v0.9.20)
 
 | [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
 |:---:|:---:|
-| ![Emite on Arch with simulated receivers](docs/img/inicio.png) | ![Emite on Windows with One window selected and system audio off](docs/img/windows-en.png) |
 | [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
 [Linux guide](docs/guide.md) · [Windows guide](windows/README.md#english) · [Compatibility](#compatibility)
@@ -22,17 +21,27 @@ Show one window on the classroom display while keeping your notes on your laptop
 
 </details>
 
-## New on `main` · Windows and Arch Linux
+## Obsidian · Preview from `main`
 
-**Obsidian, light or dark.** Use the sun or moon beside Emite to switch themes. Emite remembers your choice. On Windows, type part of a title in **Choose window**, then select a result and press **Share**. Refreshing or editing the search clears the selection.
+Use the sun and moon to switch themes without interrupting a session. Emite remembers your choice. These screenshots show the development build with simulated receivers. **Stable v0.9.20 does not include this redesign.**
 
-**Choose what people can see.** Emite starts with a local link and one window selected. Check the audio switch and choose a window or screen. Sharing a whole screen includes notifications. On narrow Arch Linux windows, **Revisar fuente** brings the choices into view before capture. On Windows, press **F1** for shortcuts. During a session, **Privacy** hides the picture and **Freeze** keeps the last frame visible.
+| Windows · Dark | Arch Linux · Light |
+|:---:|:---:|
+| ![Window and destination picker on Windows with dark Obsidian](docs/img/windows-en.png) | ![Emite on Arch Linux with light Obsidian and simulated receivers](docs/img/inicio.png) |
 
-**Zoom into any of nine areas** with the grid next to Zoom. With Emite in focus, press `Ctrl + Shift + arrows` to move and `Ctrl + Shift + Home` to recenter. Zoom changes what viewers see. It does not hide the rest of the source securely. Use **Privacy** for private content.
+- **Pick a window.** On Windows, type part of a title to find it and confirm with **Share**. Use the arrow keys to change the theme or source type and press `F1` for shortcuts. In narrow Arch windows, **Revisar fuente** brings the source options into view.
+- **Highlight a detail.** Choose one of nine zoom areas. With Emite in focus, use `Ctrl + Shift + arrows` to move and `Ctrl + Shift + Home` to recenter. Use **Privacy** to hide sensitive content.
+- **Control the presentation.** **Freeze** holds the last frame and pauses stream audio. On Windows, the zoom, pause and privacy icons change with the available action. A check mark confirms that you copied the link.
+- **Watch in a browser.** **Take a break** stops downloads on your device. **Rejoin live** returns to the session. If the video falls behind, **Go live** reconnects to the latest feed.
 
-In the browser, **Take a break** stops downloads on your device. **Rejoin live** returns to the current session. If video falls behind, **Go live** reconnects to the latest feed. Muted video in a hidden tab sleeps after 15 seconds and resumes when you return. A deliberate pause waits for you to rejoin.
+<details>
+<summary>Try the development build and check resource usage</summary>
 
-Windows shows CPU and RAM below the QR. On Arch Linux, diagnostics now tell you when the link encoder is asleep. These changes are in development and are not included in the stable downloads above.
+Open the latest successful [Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml?query=branch%3Amain) or [Arch Linux](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml?query=branch%3Amain) run. Under **Artifacts**, look for `Emite-Windows-x64` or `Emite-Arch-x86_64`. To compile from source, see [Build](#build).
+
+Windows shows CPU and RAM below the QR code. On Arch Linux, diagnostics indicate when the link encoder is asleep. Muted video in a hidden browser tab sleeps after 15 seconds and resumes when you return. A manual pause waits for you to rejoin.
+
+</details>
 
 ## Start sharing on Windows
 

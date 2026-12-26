@@ -1,22 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 444" width="1440" height="444" role="img" aria-labelledby="t d">
-<title id="t">Emite · Compartir pantalla en Windows y Arch Linux</title><desc id="d">Una ventana del portátil se comparte con una pantalla y con los dispositivos de la clase.</desc>
-<defs>
-<linearGradient id="bg" x2="1" y2=".6"><stop stop-color="#111316"/><stop offset="1" stop-color="#142b2d"/></linearGradient>
-<linearGradient id="sl" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#255453"/><stop offset="1" stop-color="#142c30"/></linearGradient>
-<pattern id="dots" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.3" fill="#80cfc7" opacity=".24"/></pattern>
-<g id="code" stroke-linecap="round" fill="none" stroke-width="9"><path d="M0 0h57m16 0h35M29 27h32m18 0h86M29 54h64M0 81h42" stroke="#79efcf"/><path d="M126 0h52M111 54h33" stroke="#ffc580"/></g>
-</defs>
-<rect width="1440" height="444" rx="26" fill="url(#bg)"/><rect x="688" width="732" height="444" fill="url(#dots)"/>
-<g fill="none" stroke="#76e8ca" opacity=".18"><circle cx="1098" cy="224" r="180"/><circle cx="1098" cy="224" r="225"/><circle cx="1098" cy="224" r="273"/></g>
-<g font-family="Inter, Segoe UI, Arial, sans-serif"><g transform="translate(76 60)"><rect width="50" height="39" rx="8" stroke="#75efd1" stroke-width="4" fill="none"/><path d="M14 26l11-11 11 11M25 16v33m-12 0h24" fill="none" stroke="#75efd1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
-<text x="151" y="91" font-size="19" letter-spacing="3.5" font-weight="bold" fill="#9cf3de">WINDOWS   /   ARCH LINUX</text>
-<text x="64" y="230" fill="#f6f8f7" font-size="146" font-weight="900" font-family="Arial Black, Segoe UI, sans-serif" letter-spacing="-4">Emite</text>
-<text x="75" y="297" fill="#ebf1ef" font-size="38" font-weight="bold">Tu pantalla, en toda la clase.</text>
-<text x="77" y="363" fill="#b0c9c5" font-size="24">Miracast  ·  Google Cast  ·  AirPlay  ·  Enlace QR</text></g>
-<g fill="none" stroke="#8aefd4" stroke-width="5" stroke-linecap="round">
-<path d="M804 103v8m13-18v27m13-36v46m13-38v30m13-20v9" transform="translate(-40 -26)"/>
-</g>
-<g stroke-linejoin="round"><rect x="931" y="69" width="388" height="233" rx="23" fill="#10181d" stroke="#b1dbd6" stroke-width="3"/><rect x="947" y="85" width="356" height="198" rx="11" fill="url(#sl)"/><path d="M1102 302v29h-40v9h120v-9h-38v-29" fill="#b1dbd6"/><use href="#code" transform="translate(1029 142)"/>
-<rect x="1210" y="210" rx="18" width="106" height="178" fill="#10181d" stroke="#8aefd4" stroke-width="3"/><rect x="1220" y="227" width="86" height="138" rx="7" fill="url(#sl)"/><use href="#code" transform="translate(1233 281) scale(.34)"/><path d="M1250 377h24" stroke="#8aefd4" stroke-width="4" stroke-linecap="round"/>
-<rect x="731" y="223" width="266" height="153" rx="15" fill="#121b20" stroke="#e2edea" stroke-width="3"/><rect x="744" y="236" width="240" height="126" rx="6" fill="url(#sl)"/><use href="#code" transform="translate(791 265) scale(.82)"/><path d="M701 374h326l-14 15H716z" fill="#e2edea"/>
-<g stroke="#88f6d6" stroke-width="6" stroke-linecap="round" fill="none"><path d="M805 197a65 65 0 0 1 65-65m-40 65a40 40 0 0 1 40-40"/><circle cx="866" cy="193" r="5" fill="#88f6d6"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 350" width="1440" height="350" role="img" aria-labelledby="title description">
+  <title id="title">Emite · Comparte tu pantalla en el aula</title>
+  <desc id="description">Una presentación sobre la Luna se ve en un portátil, una pantalla y un teléfono.</desc>
+  <defs>
+    <linearGradient id="cover" x2="1" y2="0.35">
+      <stop stop-color="#131313"/><stop offset="1" stop-color="#262626"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.25" fill="#777"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1440" height="350" rx="26"/></clipPath>
+    <g id="lesson">
+      <rect width="320" height="175" rx="9" fill="#f1f1ef"/>
+      <circle cx="82" cy="87" r="53" fill="#191919"/>
+      <circle cx="103" cy="69" r="43" fill="#f1f1ef"/>
+      <g stroke="#262626" stroke-linecap="round">
+        <path d="M167 56h98" stroke-width="12"/>
+        <path d="M167 85h122m-122 18h90m-90 18h58" stroke-width="7" opacity=".55"/>
+      </g>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1440" height="350" fill="url(#cover)"/>
+    <rect x="667" width="773" height="350" fill="url(#grid)" opacity=".55"/>
+    <g fill="none" stroke="#484848" stroke-width="1.5">
+      <circle cx="1105" cy="170" r="218"/><circle cx="1105" cy="170" r="275"/><circle cx="1105" cy="170" r="338"/>
+    </g>
+    <g transform="translate(68 43) scale(2.1)" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 8V5q0-2 2-2h16q2 0 2 2v12q0 2-2 2h-5M2 11a10 10 0 0 1 10 10M2 15a6 6 0 0 1 6 6M2 20v.3"/>
+    </g>
+    <g font-family="Segoe UI, Arial, sans-serif" fill="#fafafa">
+      <text x="142" y="76" font-size="21" font-weight="600" letter-spacing="3.5">WINDOWS  /  ARCH LINUX</text>
+      <text x="62" y="209" font-size="147" font-weight="800" letter-spacing="-6">Emite</text>
+      <text x="72" y="269" font-size="36" font-weight="600">Una ventana para toda la clase.</text>
+      <text x="74" y="312" fill="#c6c6c6" font-size="23">Miracast  ·  Google Cast  ·  AirPlay  ·  QR</text>
+    </g>
+    <path d="M1088 242h52v35h39v9h-130v-9h39z" fill="#b3b3b3"/>
+    <rect x="927" y="39" width="374" height="220" rx="19" fill="#161616" stroke="#cdcdcd" stroke-width="3"/>
+    <use xlink:href="#lesson" transform="translate(941 53) scale(1.08)"/>
+    <rect x="734" y="158" width="248" height="153" rx="14" fill="#171717" stroke="#efefef" stroke-width="3"/>
+    <use xlink:href="#lesson" transform="translate(746 171) scale(.7)"/>
+    <path d="M709 306h298l-13 12H722z" fill="#d9d9d9"/>
+    <rect x="1240" y="151" width="96" height="168" rx="17" fill="#191919" stroke="#eee" stroke-width="3"/>
+    <rect x="1249" y="166" width="78" height="130" rx="8" fill="#343434"/>
+    <use xlink:href="#lesson" transform="translate(1251 210) scale(.23)"/>
+    <path d="M1277 307h22" stroke="white" stroke-width="4" stroke-linecap="round"/>
+    <g fill="none" stroke="#fafafa" stroke-width="6" stroke-linecap="round">
+      <path d="M807 121a65 65 0 0 1 65-65m-42 65a42 42 0 0 1 42-42"/>
+      <circle cx="862" cy="111" r="6" fill="#fafafa"/>
+    </g>
+  </g>
+</svg>

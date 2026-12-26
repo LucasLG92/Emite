@@ -1,16 +1,15 @@
-<p align="center"><a href="../README.md">English</a> &nbsp; / &nbsp; <strong>Español</strong> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/releases/tag/v0.9.20">v0.9.20</a></p>
+<p align="center"><a href="../README.md">English</a> &nbsp; / &nbsp; <strong>Español</strong> &nbsp; · &nbsp; <a href="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml/badge.svg?branch=main" alt="Arch Linux"></a> <a href="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a></p>
 
-<p align="center"><img src="img/emite.svg" width="100%" alt="Emite para Windows y Arch Linux · Comparte una ventana con la pizarra y el móvil"></p>
+<p align="center"><img src="img/emite.svg" width="100%" alt="Emite para Windows y Arch Linux · Una presentación en el portátil, la pizarra y el móvil"></p>
 
-<p align="center"><a href="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/arch.yml/badge.svg?branch=main" alt="Arch Linux"></a> <a href="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml"><img src="https://github.com/LucasLG92/Emite/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a></p>
+# Emite · Compartir pantalla en Windows y Arch Linux
 
-# Emite · Compartir pantalla en el aula con Windows y Linux
+Proyecta una ventana y deja tus notas en el portátil. Emite se conecta a pantallas compatibles con **Miracast, Google Cast y AirPlay**. Si no hay proyector, el alumnado puede escanear un **código QR** y seguir la clase en el navegador desde la misma red.
 
-Proyecta una ventana y deja tus notas en el portátil. El alumnado puede escanear un **código QR** y seguir la clase desde el navegador en la misma red, incluso en aulas sin proyector.
+## Descargas estables · [v0.9.20](https://github.com/LucasLG92/Emite/releases/tag/v0.9.20)
 
 | [Arch Linux y CachyOS](#instalación) | [Windows 10 y 11 x64](../windows/README.md#español) |
 |:---:|:---:|
-| ![Emite en Arch con receptores de prueba](img/inicio.png) | ![Emite en Windows con Una ventana seleccionada y el audio apagado](img/windows-es.png) |
 | [**Descargar · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) | [**Instalador · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [ZIP portátil](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
 
 [Guía de Linux](USO.md) · [Guía de Windows](../windows/README.md#español) · [Compatibilidad](#compatibilidad)
@@ -22,17 +21,27 @@ Proyecta una ventana y deja tus notas en el portátil. El alumnado puede escanea
 
 </details>
 
-## Novedades en `main` · Windows y Arch Linux
+## Obsidian · Vista previa de `main`
 
-**Obsidian claro y oscuro.** Usa el sol o la luna junto a Emite para cambiar de tema. Emite recuerda tu elección. En Windows, pulsa **Elegir ventana**, escribe parte del título, selecciona el resultado y pulsa **Compartir**. Al actualizar la lista o cambiar la búsqueda se borra la selección.
+El sol y la luna cambian el tema sin interrumpir la emisión. Emite recuerda tu elección. Estas capturas muestran la versión en desarrollo con receptores de prueba. **La versión estable v0.9.20 aún no incluye este rediseño.**
 
-**Elige qué verá el alumnado.** Emite empieza con un enlace local y una sola ventana seleccionada. Al compartir toda la pantalla se ven las notificaciones. Comprueba el audio y pulsa **Elegir ventana** o **Elegir pantalla**. En ventanas estrechas de Arch Linux, **Revisar fuente** muestra las opciones antes de capturar. En Windows, **F1** abre los atajos. Durante la emisión, **Privacidad** oculta la imagen y **Congelar** mantiene visible el último fotograma.
+| Windows · Oscuro | Arch Linux · Claro |
+|:---:|:---:|
+| ![Selector de destino y ventana en Windows con Obsidian oscuro](img/windows-es.png) | ![Emite en Arch Linux con Obsidian claro y receptores simulados](img/inicio.png) |
 
-**Amplía cualquiera de las nueve zonas** con la cuadrícula junto a Zoom. Con Emite en primer plano, usa `Ctrl + Mayús + flechas` para desplazarte y `Ctrl + Mayús + Inicio` para volver al centro. El zoom cambia el encuadre. Para ocultar contenido sensible usa **Privacidad**.
+- **Elige una ventana.** En Windows, escribe parte del título para buscarla y confirma con **Compartir**. Usa las flechas para cambiar de tema o de tipo de fuente y pulsa `F1` para consultar los atajos. En Arch, **Revisar fuente** muestra las opciones cuando hay poco espacio.
+- **Destaca un detalle.** Elige una de las nueve zonas de zoom. Con Emite en primer plano, usa `Ctrl + Mayús + flechas` para desplazarte y `Ctrl + Mayús + Inicio` para centrar. Para ocultar información sensible, activa **Privacidad**.
+- **Controla la clase.** **Congelar** deja la última imagen en pantalla y pausa el sonido de la emisión. En Windows, los iconos de zoom, pausa y privacidad cambian con la acción disponible. Una marca confirma que has copiado el enlace.
+- **Sigue la clase desde el navegador.** **Descansar** detiene las descargas en tu dispositivo. **Volver al directo** te reincorpora y **Ir al directo** recupera la emisión si el vídeo lleva retraso.
 
-En el navegador, **Descansar** detiene las descargas en tu dispositivo. **Volver al directo** te devuelve a la sesión. Si el vídeo lleva retraso, **Ir al directo** recarga la emisión. El vídeo silenciado se desconecta tras 15 segundos en una pestaña oculta y vuelve al mostrarla. Si lo habías pausado, tú decides cuándo volver.
+<details>
+<summary>Probar la versión de desarrollo y consultar el consumo</summary>
 
-En Windows verás la CPU y la RAM bajo el QR. En Arch Linux, el diagnóstico indica cuándo está apagado el codificador del enlace. Estas mejoras están en desarrollo y aún no forman parte de las descargas estables.
+Abre la última compilación correcta de [Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml?query=branch%3Amain) o [Arch Linux](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml?query=branch%3Amain). En **Artifacts**, busca `Emite-Windows-x64` o `Emite-Arch-x86_64`. Para compilar desde el código fuente, consulta [Compilar](#compilar).
+
+Windows muestra la CPU y la RAM bajo el QR. En Arch Linux, el diagnóstico indica cuándo descansa el codificador del enlace. En el navegador, el vídeo silenciado se desconecta tras 15 segundos en una pestaña oculta y vuelve al mostrarla. Si lo has pausado manualmente, tú decides cuándo volver.
+
+</details>
 
 ## Empezar en Windows
 
