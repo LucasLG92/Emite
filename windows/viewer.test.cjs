@@ -8,16 +8,17 @@ test('silent viewer skips duplicate frames and requests a fresh image when visib
   const source = require('node:fs').readFileSync(__dirname + '/frames.html', 'utf8');
   const timers = new Map(), events = {}, requests = [], revoked = [];
   const img = {removeAttribute(name) { delete this[name]; }};
-  const elements = {img, section:{}, p:{}, button:{}};
+  const elements = {img, section:{}, p:{}, button:{}, '#action':{}, h1:{}};
   const document = {
     hidden:false, documentElement:{}, querySelector: key => elements[key],
     addEventListener(name, fn) { events[name] = fn; }
   };
   vm.runInNewContext(source.split('<script>')[1].split('</script>')[0], {
-    document, navigator:{language:'es'}, window:{addEventListener() {}}, AbortController,
+    watchControls: () => ({reset() {}, playing() {}}), document, navigator:{language:'es'}, window:{addEventListener() {}}, AbortController,
     Image: class { async decode() {} },
     URL:{createObjectURL: () => 'blob:' + requests.length, revokeObjectURL: id => revoked.push(id)},
     async fetch(url, options) {
+      if (options.headers['X-Emite-Frame']) assert.equal(options.headers['X-Emite-Wait'], '1');
       requests.push(options.headers['X-Emite-Frame']);
       return {ok:true, status:requests.length === 2 ? 204 : 200,
               headers:{get: () => '7'}, async blob() { return {}; }};
@@ -61,10 +62,10 @@ function viewer(mode, language = 'en', blocked = false) {
       if (blocked) { blocked = false; throw {name:'NotAllowedError'}; }
     }
   };
-  const dom = {video, button:{}, p:{}, section:{}};
+  const dom = {video, button:{}, p:{}, section:{}, '#action':{}, h1:{}};
   const document = {documentElement:{}, querySelector: key => dom[key]};
   vm.runInNewContext(code, {
-    document, navigator:{language}, window:{Hls}, Hls,
+    watchControls: () => ({reset() {}, playing() {}}), document, navigator:{language}, window:{Hls}, Hls,
     setTimeout(fn, delay) { timers.set(fn, delay); return fn; },
     clearTimeout(fn) { timers.delete(fn); }
   });
@@ -81,7 +82,7 @@ test('Spanish native HLS resumes after autoplay is blocked', async () => {
   const v = viewer('native', 'es-MX', true);
   await new Promise(setImmediate);
   assert.equal(v.video.src, 'video.m3u8');
-  assert.equal(v.button.textContent, 'Reproducir');
+  assert.equal(v['#action'].textContent, 'Reproducir');
   assert.equal(v.timers.size, 0);
   v.button.onclick();
   v.video.onplaying();
@@ -106,7 +107,7 @@ test('fatal errors back off, stop and allow a fresh attempt', () => {
   }
   v.players.at(-1).fail();
   assert.equal(v.timers.size, 0);
-  assert.equal(v.button.textContent, 'Try again');
+  assert.equal(v['#action'].textContent, 'Try again');
   v.button.onclick();
   v.video.onplaying();
   v.video.onwaiting();

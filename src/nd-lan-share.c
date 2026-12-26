@@ -62,7 +62,6 @@ struct _NdLanShare
   NdPlaylistCache playlist_cache;
   GBytes *cached_segment;
   char *cached_name;
-  GBytes *player_library;
 };
 
 G_DEFINE_TYPE (NdLanShare, nd_lan_share, G_TYPE_OBJECT)
@@ -178,11 +177,7 @@ setup_pipeline (NdLanShare *self, GstElement *video, GstElement *audio, GError *
     }
 
   if (x264)
-    {
-      gst_util_set_object_arg (G_OBJECT (encoder), "speed-preset", "veryfast");
-      gst_util_set_object_arg (G_OBJECT (encoder), "tune", "zerolatency");
-      g_object_set (encoder, "bitrate", kbps, "key-int-max", segment_seconds * fps, NULL);
-    }
+    nd_video_configure_lan_x264 (encoder, kbps, fps, segment_seconds);
   else if (g_str_equal (encoder_name, "vah264enc"))
     g_object_set (encoder, "bitrate", kbps, "key-int-max", segment_seconds * fps,
                   "b-frames", 0u, NULL);
@@ -362,7 +357,6 @@ idle_encoder (gpointer data)
   else
     {
       release_media (self);
-      g_clear_pointer (&self->player_library, g_bytes_unref);
       self->sequence_base = self->next_sequence;
       self->generation++;
     }
@@ -626,17 +620,15 @@ serve (SoupServer *server, SoupServerMessage *message, const char *path,
   static const struct { const char *name; const char *mime; } assets[] = {
     { "join.html", "text/html; charset=utf-8" }, { "join.css", "text/css" },
     { "player.html", "text/html; charset=utf-8" }, { "player.css", "text/css" },
+    { "watch.js", "application/javascript" },
     { "player.js", "application/javascript" }, { "hls.js", "application/javascript" },
   };
   for (guint i = 0; i < G_N_ELEMENTS (assets); i++)
     if (g_str_equal (name, assets[i].name))
       {
         g_autofree char *resource = g_strconcat ("/local/emite/lan/", name, NULL);
-        gboolean library = g_str_equal (name, "hls.js");
-        g_autoptr(GBytes) bytes = library && self->player_library ? g_bytes_ref (self->player_library) :
-          g_resources_lookup_data (resource, 0, NULL);
-        if (library && bytes && !self->player_library)
-          self->player_library = g_bytes_ref (bytes);
+        /* Uncompressed resources share the binary's read-only mapping across invitations. */
+        g_autoptr(GBytes) bytes = g_resources_lookup_data (resource, 0, NULL);
         if (!bytes)
           break;
         gsize size;
@@ -983,6 +975,12 @@ nd_lan_share_invitation (NdLanShare *self, const char *hostname)
 }
 
 gboolean
+nd_lan_share_is_idle (NdLanShare *self)
+{
+  return self->create_source && !self->pipeline && !self->preparing;
+}
+
+gboolean
 nd_lan_share_is_ready (NdLanShare *self)
 {
   g_autofree char *playlist = g_build_filename (self->directory, "video.m3u8", NULL);
@@ -1018,7 +1016,6 @@ nd_lan_share_finalize (GObject *object)
   g_clear_handle_id (&self->idle_timer, g_source_remove);
   g_clear_handle_id (&self->startup_timer, g_source_remove);
   g_clear_pointer (&self->waiting, g_ptr_array_unref);
-  g_clear_pointer (&self->player_library, g_bytes_unref);
   release_media (self);
   g_clear_object (&self->producer);
   g_free (self->base_path);

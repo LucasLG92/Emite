@@ -396,6 +396,12 @@ show_diagnostics (NdWindow *self, const NdVideoSample *sample, double captured)
   g_autofree char *usage = g_strdup_printf ("Emite · CPU %s · RAM %.1f MiB (RSS) · %s", cpu,
     self->usage.rss, self->on_battery ? "Batería al inicio" : "Sin descarga al inicio");
   gtk_label_set_text (self->resource_label, usage);
+  if (self->lan_requested && self->lan_share && nd_lan_share_is_idle (self->lan_share))
+    {
+      gtk_label_set_text (self->codec_label, "En espera · codificador apagado");
+      gtk_label_set_text (self->quality_label, "La emisión se activa al reproducir el enlace.");
+      return;
+    }
   const char *engine = sample->encoder;
   const char *backend = g_str_has_prefix (engine, "nv") ? "NVIDIA" :
     g_str_has_prefix (engine, "va") ? "VA-API" :
@@ -468,6 +474,11 @@ refresh_metrics (gpointer data)
 
   if (!self->video_stats)
     show_diagnostics (self, &(NdVideoSample) {0}, 0);
+  if (self->lan_requested && self->lan_share && nd_lan_share_is_idle (self->lan_share))
+    {
+      measured = FALSE;
+      width = height = 0;
+    }
   g_autofree char *rate = measured ? g_strdup_printf ("%.1f", fps) : NULL;
   g_autofree char *bitrate = measured ? g_strdup_printf ("%.2f Mb/s", mbps) : NULL;
   g_autofree char *size = width > 0 && height > 0 ? g_strdup_printf ("%d × %d", width, height) : NULL;

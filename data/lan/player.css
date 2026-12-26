@@ -33,3 +33,52 @@ main > * { grid-area: 1 / 1; }
   background: #131314;
   pointer-events: none;
 }
+
+/* These actions float above the picture and leave native video controls free. */
+#slide {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+:fullscreen #slide { cursor: zoom-out; }
+main { grid-template-columns: minmax(0, 1fr); }
+#tools {
+  position: fixed;
+  z-index: 1;
+  top: max(.8rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: .25rem;
+  gap: .15rem;
+  border-radius: 2rem;
+  border: 1px solid #ffffff36;
+  background: #0c2026ee;
+  box-shadow: 0 .4rem 1.6rem #0005;
+  transition: opacity .16s;
+}
+#tools.idle:not(:focus-within):not(:hover) { opacity: 0; pointer-events: none; }
+#tools button {
+  width: auto;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .6rem clamp(.62rem, 3vw, 1.15rem);
+  font-size: .9rem;
+  white-space: nowrap;
+  border-radius: 1.7rem;
+  background: transparent;
+  color: #eefbf8;
+}
+#tools #live { background: #82eed3; color: #0c2026; }
+#tools button::before { content: ""; flex: none; }
+#live::before { width: .56rem; height: .56rem; border-radius: 50%; background: currentColor; }
+#slide ~ #tools #live::before { border: 2px solid; border-radius: .15rem; background: transparent; width: .8rem; }
+#rest::before { width: .27rem; height: .8rem; border-inline: .17rem solid; }
+#tools button:hover { background: #28444b; }
+#tools #live:hover { background: #a7ffe9; }
+@media (max-width: 370px) {
+  #tools button { padding: .55rem .65rem; font-size: .8rem; gap: .35rem; }
+}
+@media (prefers-reduced-motion: reduce) { #tools { transition: none; } }

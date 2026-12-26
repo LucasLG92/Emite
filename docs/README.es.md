@@ -22,6 +22,12 @@ Proyecta una ventana y deja tus notas en el portátil. El alumnado puede escanea
 
 </details>
 
+## Novedades en `main` · Windows y Arch Linux
+
+En el navegador, **Descansar** detiene las descargas en tu dispositivo. **Volver al directo** te devuelve a la sesión. Si el vídeo lleva retraso, **Ir al directo** recarga la emisión. El vídeo silenciado se desconecta tras 15 segundos en una pestaña oculta y vuelve al mostrarla. Si lo habías pausado, tú decides cuándo volver.
+
+En Windows verás la CPU y la RAM bajo el QR. En Arch Linux, el diagnóstico indica cuándo está apagado el codificador del enlace. Estas mejoras están en desarrollo y aún no forman parte de las descargas estables.
+
 ## Empezar en Windows
 
 1. Ejecuta el instalador y abre **Emite** desde Inicio. Si usas la edición portátil, extrae el ZIP completo y abre `Emite.exe`.

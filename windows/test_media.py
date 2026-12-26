@@ -89,6 +89,7 @@ class MediaTests(unittest.TestCase):
                 tone = Tone()
                 tone.channels = channels
                 encoder = media.Encoder(tone)
+                self.assertIn(encoder.video.codec_context.thread_count, (1, 2))
                 for i in range(57):
                     encoder.push(jpeg, 20 <= i < 45)
                 self.assertIn("part", Path("video.m3u8").read_text())

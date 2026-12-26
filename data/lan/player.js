@@ -4,7 +4,17 @@ const button = controls.querySelector('button');
 const action = controls.querySelector('#action');
 const status = controls.querySelector('p');
 const playlist = new URL('video.m3u8', document.baseURI).href;
-const streamError = 'No se ha podido reproducir la emisión. Comprueba si sigue activa en Emite.';
+const es = /^es\b/i.test(navigator.language);
+document.documentElement.lang = es ? 'es' : 'en';
+const heading = controls.querySelector('h1');
+const title = es ? 'Ver la emisión' : 'Watch live';
+heading.textContent = title;
+document.title = title + ' · Emite';
+video.setAttribute('aria-label', es ? 'Emisión de Emite' : 'Emite live stream');
+action.textContent = es ? 'Reproducir' : 'Play';
+const streamError = es ? 'No se ha podido reproducir la emisión. Comprueba si sigue activa en Emite.' :
+    'Could not play the stream. Check that the session is still live.';
+const tools = watchControls(video, disconnect, connect);
 let hls;
 let attempt = 0;
 let sourceReady = false;
@@ -22,9 +32,9 @@ function cancelDeadline() {
     deadline = undefined;
 }
 
-function showError(message, supported = true) {
+function disconnect() {
+    tools.reset();
     cancelDeadline();
-    const wasPlaying = controls.hidden;
     attempt++;
     sourceReady = false;
     if (hls) {
@@ -37,9 +47,14 @@ function showError(message, supported = true) {
     video.hidden = true;
     video.removeAttribute('src');
     video.load();
+}
+
+function showError(message, supported = true) {
+    const wasPlaying = controls.hidden;
+    disconnect();
     controls.hidden = false;
     status.textContent = message;
-    action.textContent = 'Volver a intentar';
+    action.textContent = es ? 'Volver a intentar' : 'Try again';
     button.removeAttribute('aria-disabled');
     button.hidden = !supported;
     if (wasPlaying && supported) button.focus();
@@ -50,13 +65,14 @@ video.addEventListener('playing', () => {
     cancelDeadline();
     const moveFocus = document.activeElement === button;
     controls.hidden = true;
+    tools.playing();
     video.controls = true;
     video.tabIndex = 0;
     if (moveFocus) video.focus();
 });
 
 video.addEventListener('ended', () => {
-    if (sourceReady && video.ended) showError('La emisión ha terminado.');
+    if (sourceReady && video.ended) showError(es ? 'La emisión ha terminado.' : 'The stream has ended.');
 });
 
 video.addEventListener('waiting', () => {
@@ -71,11 +87,13 @@ video.addEventListener('error', () => {
     if (sourceReady && video.error) showError(streamError);
 });
 
-button.addEventListener('click', () => {
-    if (button.hasAttribute('aria-disabled')) return;
+function connect() {
+    if (button.hasAttribute('aria-disabled') && !controls.hidden) return;
+    controls.hidden = false;
+    heading.textContent = title;
     const currentAttempt = ++attempt;
     button.setAttribute('aria-disabled', 'true');
-    status.textContent = 'Abriendo la emisión…';
+    status.textContent = es ? 'Abriendo la emisión…' : 'Opening the stream…';
     video.hidden = false;
     video.tabIndex = -1;
     if (!sourceReady) {
@@ -96,7 +114,8 @@ button.addEventListener('click', () => {
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
             video.src = playlist;
         } else {
-            showError('Este navegador no admite la emisión. Pide el enlace para abrirla en VLC.', false);
+            showError(es ? 'Este navegador no admite la emisión. Pide el enlace para abrirla en VLC.' :
+                'This browser cannot play the stream. Ask for the VLC link.', false);
             return;
         }
         sourceReady = true;
@@ -108,13 +127,14 @@ button.addEventListener('click', () => {
         if (error.name === 'NotAllowedError') {
             cancelDeadline();
             button.removeAttribute('aria-disabled');
-            action.textContent = 'Reproducir';
-            status.textContent = 'Pulsa Reproducir para iniciar el vídeo.';
+            action.textContent = es ? 'Reproducir' : 'Play';
+            status.textContent = es ? 'Pulsa Reproducir para iniciar el vídeo.' : 'Press play to watch.';
         } else {
             showError(streamError);
         }
     });
-});
+}
+button.addEventListener('click', connect);
 
 if (location.hash === '#emite-cast') {
     video.disableRemotePlayback = true;

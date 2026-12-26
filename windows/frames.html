@@ -3,25 +3,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Emite</title>
-<style>
-body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:#10232a;color:#ecfaf6;text-align:center;font:17px/1.5 system-ui}
-strong{font-size:1.5rem;color:#82eed3}
-button{color:#10232a;background:#82eed3;border:0;border-radius:2rem;padding:.65rem 1.4rem;cursor:pointer;font:inherit}
-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
-</style>
-<section><strong>Emite</strong><p role="status"></p><button hidden></button></section>
-<img hidden alt="Emite">
+<link rel="stylesheet" href="join.css">
+<link rel="stylesheet" href="player.css">
+<main>
+    <img id="slide" hidden alt="Emite">
+    <section class="entry" id="controls">
+      <div class="panel">
+        <div class="brand"><span class="mark" aria-hidden="true"></span>Emite</div>
+        <h1></h1>
+        <p role="status"></p>
+        <button type="button" hidden><span class="play" aria-hidden="true"></span><span id="action"></span></button>
+      </div>
+    </section>
+    <div id="tools" hidden>
+      <button id="live" type="button"></button>
+      <button id="rest" type="button"></button>
+    </div>
+</main>
+<script src="watch.js"></script>
 <script>
 const es = /^es\b/i.test(navigator.language);
 document.documentElement.lang = es ? 'es' : 'en';
 const panel = document.querySelector('section');
 const label = document.querySelector('p');
 const button = document.querySelector('button');
+const action = document.querySelector('#action');
+const heading = document.querySelector('h1');
 const image = document.querySelector('img');
-button.textContent = es ? 'Volver a intentar' : 'Try again';
+const tools = watchControls(image, clearFrame, start);
 let url, revision, request, timer, failures = 0;
 
 function clearFrame() {
+  tools.reset();
   clearTimeout(timer);
   if (request) request.abort();
   request = null;
@@ -40,7 +53,7 @@ async function refresh() {
   try {
     const response = await fetch('frame?t=' + Date.now(), {
       signal: controller.signal, cache: 'no-store',
-      headers: revision ? {'X-Emite-Frame': revision} : {}
+      headers: revision ? {'X-Emite-Frame': revision, 'X-Emite-Wait': '1'} : {}
     });
     if (!response.ok) throw new Error();
     if (response.status !== 204) {
@@ -57,6 +70,7 @@ async function refresh() {
       revision = response.headers.get('X-Emite-Frame');
       image.hidden = false;
       panel.hidden = true;
+      tools.playing();
     }
     if (request !== controller) return;
     failures = 0;
@@ -79,14 +93,20 @@ async function refresh() {
 }
 
 function start() {
+  if (tools.resting) return;
   clearFrame();
+  heading.textContent = es ? 'Ver la emisión' : 'Watch live';
+  action.textContent = es ? 'Volver a intentar' : 'Try again';
   button.hidden = true;
   label.textContent = es ? 'Conectando…' : 'Connecting…';
   failures = 0;
   refresh();
 }
 button.onclick = start;
-image.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+image.onclick = () => {
+  const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  change?.catch(() => {});
+};
 document.addEventListener('visibilitychange', () => document.hidden ? clearFrame() : start());
 window.addEventListener('pagehide', clearFrame);
 window.addEventListener('pageshow', event => { if (event.persisted) start(); });

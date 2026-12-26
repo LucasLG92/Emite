@@ -71,6 +71,7 @@ namespace Emite {
             }) {IsBackground=true};
             writer.Start();
         }
+        internal IntPtr ProcessHandle {get {return child.Handle;}}
         public string Status {
             get {
                 if(!ended && child.HasExited && State!="NO_AUDIO") return "MEDIA_ERROR";

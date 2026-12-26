@@ -27,6 +27,50 @@ namespace Emite {
         }
     }
 
+    // Sample just the presentation and its HLS worker, without enumerating
+    // other processes or creating a second UI timer.
+    sealed class UsageMeter {
+        [StructLayout(LayoutKind.Sequential)]
+        struct Counters {
+            public uint Size,Faults;
+            public UIntPtr Peak,Resident,PeakPaged,Paged,PeakNonPaged,NonPaged,Pagefile,PeakPagefile;
+        }
+        [DllImport("psapi.dll")]
+        static extern bool GetProcessMemoryInfo(IntPtr process,out Counters counters,int size);
+        [DllImport("kernel32.dll")]
+        static extern bool GetProcessTimes(IntPtr process,out long created,out long exited,out long kernel,out long user);
+
+        static bool Add(IntPtr process,ref long cpu,ref ulong bytes,out long created) {
+            long exited,kernel,user;
+            Counters memory;
+            if(!GetProcessTimes(process,out created,out exited,out kernel,out user) ||
+               !GetProcessMemoryInfo(process,out memory,Marshal.SizeOf(typeof(Counters)))) return false;
+            cpu+=kernel+user;
+            bytes+=memory.Resident.ToUInt64();
+            return true;
+        }
+
+        long previousTime=-1,previousCpu,previousWorker;
+        internal string Read(long now,IntPtr worker) {
+            long cpu=0,born=0,app;
+            ulong bytes=0;
+            if(!Add(new IntPtr(-1),ref cpu,ref bytes,out app) ||
+               (worker!=IntPtr.Zero && !Add(worker,ref cpu,ref bytes,out born))) {
+                previousTime=-1;
+                return "";
+            }
+            string percent="…";
+            if(previousTime>=0 && now>previousTime && born==previousWorker && cpu>=previousCpu) {
+                double load=(cpu-previousCpu)/(100.0*(now-previousTime)*Environment.ProcessorCount);
+                percent=Math.Min(100,load).ToString("0.#")+"%";
+            }
+            previousCpu=cpu;
+            previousTime=now;
+            previousWorker=born;
+            return "CPU "+percent+"   ·   RAM "+(bytes/1048576.0).ToString("0")+" MiB";
+        }
+    }
+
     sealed partial class MainWindow : Form {
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         bool es=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="es";
@@ -48,6 +92,8 @@ namespace Emite {
         int revision,mode;
         readonly System.Diagnostics.Stopwatch uptime=new System.Diagnostics.Stopwatch();
         long sampledAt;
+        Label resources;
+        UsageMeter usage=new UsageMeter();
         int captures;
         Session session;
         Capture source;
@@ -133,6 +179,8 @@ namespace Emite {
                     var rate=captures*1000.0/(now-sampledAt);
                     elapsed.Text=uptime.Elapsed.ToString(@"hh\:mm\:ss")+
                         (hidden || paused || standby || missing?"":"  ·  "+rate.ToString("0.#")+" fps");
+                    if(resources.Visible && WindowState!=FormWindowState.Minimized)
+                        resources.Text=usage.Read(now,session.WorkerHandle);
                     sampledAt=now;
                     captures=0;
                 }
@@ -199,7 +247,10 @@ namespace Emite {
             closed.TextAlign=ContentAlignment.MiddleCenter;
             copy=new Tile(live,27,292,250,42,"\uE8C8","",Copy);
             copy.BackColor=Theme.Side;
-            elapsed=Theme.Label(live,27,344,250,33,"",15,true);
+            resources=Theme.Label(live,19,364,266,23,"",13);
+            resources.TextAlign=ContentAlignment.MiddleCenter;
+            resources.BackColor=Theme.Side;
+            elapsed=Theme.Label(live,27,338,250,27,"",15,true);
             elapsed.TextAlign=ContentAlignment.MiddleCenter;elapsed.BackColor=Theme.Side;
             status=Theme.Label(live,331,11,380,43,"",23,true);
             liveSource=Theme.Label(live,331,58,381,29,"",14);
@@ -312,6 +363,8 @@ namespace Emite {
                 OpenOutput();
                 qr.Image=MakeQr(session.Url);
                 sampledAt=captures=0;
+                usage=new UsageMeter();
+                resources.Text=usage.Read(0,session.WorkerHandle);
                 uptime.Restart();
                 elapsed.Text="00:00:00";
                 details.Text="";

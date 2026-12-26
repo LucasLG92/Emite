@@ -80,6 +80,8 @@ class Encoder:
         self.video = self.container.add_stream("libx264", rate=FPS)
         self.video.width, self.video.height = 1280, 720
         self.video.pix_fmt = "yuv420p"
+        # At 720p/10 fps, extra x264 slices cost more buffers and wakeups.
+        self.video.codec_context.thread_count = min(2, os.cpu_count() or 1)
         self.video.options = {"preset": "veryfast", "tune": "zerolatency", "crf": "21",
                               "g": str(FPS), "sc_threshold": "0", "maxrate": "3500k", "bufsize": "3500k"}
         if audio:

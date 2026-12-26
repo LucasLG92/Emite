@@ -107,6 +107,7 @@ int main (int argc, char **argv)
   g_autoptr(NdLanShare) share = nd_lan_share_new_invitation (addr, 8, make_source, NULL, NULL);
   g_assert_nonnull (share);
   nd_lan_share_defer_encoder (share);
+  g_assert_true (nd_lan_share_is_idle (share));
   g_signal_connect (share, "prepare-encoder", G_CALLBACK (prepare), cancel);
   g_autoptr(SoupSession) client = soup_session_new ();
   soup_session_set_proxy_resolver (client, NULL);
@@ -126,6 +127,7 @@ int main (int argc, char **argv)
   guint timeout = g_timeout_add_seconds (15, timeout_cb, NULL);
   g_main_loop_run (loop);
   g_source_remove (timeout);
+  g_assert_false (nd_lan_share_is_idle (share));
   g_assert_cmpuint (probes, ==, 1);
   g_assert_cmpuint (starts, ==, 1);
   g_assert_cmpuint (viewers, ==, 2);

@@ -32,6 +32,31 @@ namespace Emite {
             public Frame(byte[] data,int id,bool silent=true) {Data=data;Id=id;Silent=silent;}
         }
         volatile Frame current;
+        readonly object updates=new object();
+        // Keep 16 HTTP slots available for new connections and media requests.
+        readonly SemaphoreSlim waitingFrames=new SemaphoreSlim(32);
+        TaskCompletionSource<bool> frameChanged;
+        internal int PendingFrames {get {return 32-waitingFrames.CurrentCount;}}
+
+        void WakeViewers() {
+            TaskCompletionSource<bool> signal;
+            lock(updates) {signal=frameChanged;frameChanged=null;}
+            if(signal!=null) signal.TrySetResult(true);
+        }
+
+        async Task WaitForChange(Frame seen,Invitation link) {
+            if(!waitingFrames.Wait(0)) return;
+            try {
+                Task changed;
+                lock(updates) {
+                    if(stopped || seen!=current || link!=audience) return;
+                    if(frameChanged==null)
+                        frameChanged=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    changed=frameChanged.Task;
+                }
+                await Task.WhenAny(changed,Task.Delay(1000));
+            } finally {waitingFrames.Release();}
+        }
         internal byte[] PublishedFrame {get {return current.Data;}}
         readonly Func<long> milliseconds;
         volatile bool web;
@@ -49,6 +74,8 @@ namespace Emite {
         bool frozen,muted;
         [DllImport("msvcrt.dll",CallingConvention=CallingConvention.Cdecl)]
         static extern int memcmp(byte[] left,byte[] right,UIntPtr length);
+        // Called by the UI thread, which also owns worker start/stop.
+        internal IntPtr WorkerHandle {get {return media==null?IntPtr.Zero:media.ProcessHandle;}}
         public string MediaStatus {get {return media==null?"":media.Status;}}
         public void EnableMedia(string kind,string target,int port,bool audio) {
             media=new Media(kind,target,port,audio,ReceiverUrl,current.Data);
@@ -98,6 +125,7 @@ namespace Emite {
 
         public void ReplaceInvitation(bool open) {
             audience=open?new Invitation():null;
+            WakeViewers();
             // End an on-demand worker immediately. Cast and AirPlay keep playing.
             if(web && media!=null) {
                 var old=media;
@@ -157,13 +185,17 @@ namespace Emite {
             bool silent=privateCard || bytes==null;
             bool changed=old.Silent!=silent || (old.Data!=next && (next==hidden || old.Data==hidden ||
                 old.Data.Length!=next.Length || memcmp(old.Data,next,(UIntPtr)next.Length)!=0));
-            if(changed) current=new Frame(next,old.Id+1,silent);
+            if(changed) {
+                current=new Frame(next,old.Id+1,silent);
+                WakeViewers();
+            }
             if(media!=null) media.Update(current.Data,IsSilent);
             return changed;
         }
         public void Dispose() {
             stopped = true;
             current = new Frame(hidden,0);
+            WakeViewers();
             server.Stop();
             if(media!=null) media.Dispose();
         }
@@ -217,11 +249,22 @@ namespace Emite {
                 if(first[0]=="GET" && !web) Interlocked.Exchange(ref link.LastViewer,milliseconds()+1);
                 var frame=current;
                 unchanged=header.IndexOf("\r\nX-Emite-Frame: "+frame.Id+"\r\n",StringComparison.OrdinalIgnoreCase)>=0;
+                if(unchanged && !web && first[0]=="GET" &&
+                   header.IndexOf("\r\nX-Emite-Wait: 1\r\n",StringComparison.OrdinalIgnoreCase)>=0) {
+                    await WaitForChange(frame,link);
+                    if(stopped || link!=audience) return;
+                    var latest=current;
+                    unchanged=frame==latest;
+                    frame=latest;
+                }
                 revision="X-Emite-Frame: "+frame.Id+"\r\n";
                 body=frame.Data;
                 type="image/jpeg";
             } else if(file=="") {
                 body=File.ReadAllBytes(Path.Combine(Media.Root,web || media!=null?"viewer.html":"frames.html"));
+            } else if(file=="watch.js" || file=="player.css" || file=="join.css") {
+                asset=File.OpenRead(Path.Combine(Media.Root,file));
+                type=file=="watch.js"?"application/javascript":"text/css";
             } else if(web && file=="hls.min.js") {
                 asset=File.OpenRead(Path.Combine(Media.Root,file));
                 type="application/javascript";

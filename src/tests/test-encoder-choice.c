@@ -29,6 +29,28 @@ test_cast_software (void)
 }
 
 static void
+test_lan_software (void)
+{
+  g_autoptr(GstElement) encoder = gst_element_factory_make ("x264enc", NULL);
+  if (!encoder)
+    {
+      g_test_skip ("x264enc not installed");
+      return;
+    }
+  for (guint fps = 30; fps <= 60; fps += 30)
+    for (guint seconds = 1; seconds <= 2; seconds++)
+      {
+        guint threads, bitrate, interval;
+        nd_video_configure_lan_x264 (encoder, 5000, fps, seconds);
+        g_object_get (encoder, "threads", &threads, "bitrate", &bitrate,
+                      "key-int-max", &interval, NULL);
+        g_assert_cmpuint (threads, ==, MIN (g_get_num_processors (), fps == 30 ? 4u : 6u));
+        g_assert_cmpuint (interval, ==, fps * seconds);
+        g_assert_cmpuint (bitrate, ==, 5000);
+      }
+}
+
+static void
 test_dma_caps (void)
 {
   g_autoptr(GstCaps) va = nd_video_raw_caps_new (1920, 1080, 30, ND_VIDEO_PROCESSOR_VAAPI);
@@ -227,6 +249,7 @@ main (int argc, char **argv)
   g_test_add_func ("/encoder/async-baseline-cancel", test_scan);
   g_test_add_func ("/encoder/cancel-restart", test_restart);
   g_test_add_func ("/encoder/software-probe", test_software_probe);
+  g_test_add_func ("/encoder/lan-software", test_lan_software);
   g_test_add_func ("/encoder/cast-software", test_cast_software);
   g_test_add_func ("/encoder/probe-rejects-non-encoders", test_probe_rejects_non_encoders);
   return g_test_run ();

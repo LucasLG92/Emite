@@ -7,6 +7,7 @@ function player(Hls) {
     const timers = new Map();
     const events = {};
     const video = {
+        setAttribute() {},
         addEventListener(name, fn) { events[name] = fn; },
         canPlayType: () => 'maybe',
         play() { this.paused = false; this.ended = false; return Promise.resolve(); },
@@ -21,10 +22,11 @@ function player(Hls) {
         removeAttribute(name) { delete this[name]; },
         focus() {}
     };
-    const fields = {button, '#action': {}, p: {}};
+    const fields = {button, '#action': {}, p: {}, h1: {}};
     const controls = {querySelector: key => fields[key]};
-    const document = {baseURI:'http://localhost/test/', querySelector: key => ({video, '#controls':controls})[key]};
+    const document = {documentElement:{}, baseURI:'http://localhost/test/', querySelector: key => ({video, '#controls':controls})[key]};
     vm.runInNewContext(script, {
+        navigator:{language:'es'}, watchControls: () => ({reset() {}, playing() {}}),
         document, window:{Hls}, location:{hash:''}, URL,
         setTimeout(fn, delay) { timers.set(fn, delay); return fn; },
         clearTimeout(fn) { timers.delete(fn); }
@@ -86,4 +88,105 @@ test('a stalled stream expires but a deliberate pause does not', () => {
     assert.ok(v.timers.has(first));
     v.timeout();
     assert.ok(v.video.hidden && !v.controls.hidden);
+});
+
+const watchScript = require('node:fs').readFileSync(__dirname + '/../../data/lan/watch.js', 'utf8');
+
+function toolbar({hash = '', projection = false, language = 'es'} = {}) {
+    const timers = new Map(), events = {};
+    let stops = 0, starts = 0;
+    const listen = (name, fn) => { events[name] = fn; };
+    const elements = {
+        '#live': {}, '#rest': {}, h1: {}, p: {}, '#action': {},
+        button: {addEventListener: listen, removeAttribute() {}, focus() {}}
+    };
+    const bar = {querySelector: key => elements[key], classList: {add() {}, remove() {}}, hidden:true};
+    const document = {
+        documentElement: {lang:language},
+        querySelector: key => key === 'main[data-projection]' ? projection : key === '#controls' ? {...bar} : bar,
+        addEventListener: listen
+    };
+    const video = {tagName:'VIDEO', muted:true, paused:false, addEventListener:listen};
+    const setup = vm.runInNewContext(watchScript + '\nwatchControls', {
+        document, window:{addEventListener:listen}, location:{hash},
+        setTimeout(fn, delay) { timers.set(fn, delay); return fn; },
+        clearTimeout(fn) { timers.delete(fn); }
+    });
+    const controls = setup(video, () => stops++, () => starts++);
+    controls.playing();
+    return {
+        video, document, bar, elements, events, timers,
+        counts: () => [stops, starts],
+        hide(hidden) { document.hidden = hidden; events.visibilitychange(); },
+        expire() {
+            const timer = [...timers].find(([,delay]) => delay === 15000);
+            assert.ok(timer);
+            timers.delete(timer[0]);
+            timer[0]();
+        }
+    };
+}
+
+test('a muted hidden player cancels short absences and resumes once after a long break', () => {
+    const t = toolbar();
+    t.hide(true);
+    t.hide(false);
+    assert.ok(![...t.timers.values()].includes(15000));
+    t.hide(true);
+    t.expire();
+    assert.deepEqual(t.counts(), [1, 0]);
+    assert.ok(t.bar.hidden);
+    assert.equal(t.timers.size, 0);
+    t.hide(false);
+    t.hide(false);
+    assert.deepEqual(t.counts(), [1, 1]);
+});
+
+test('manual breaks and paused video require an explicit return', () => {
+    for (const paused of [true,false]) {
+        const t = toolbar({language:'en'});
+        if (paused) {
+            t.video.paused = true;
+            t.hide(true);
+            t.expire();
+        } else {
+            t.elements['#rest'].onclick();
+            t.hide(true);
+        }
+        t.hide(false);
+        assert.equal(t.elements['#action'].textContent, 'Rejoin live');
+        assert.deepEqual(t.counts(), [1, 0]);
+        t.events.click({stopImmediatePropagation() {}});
+        assert.deepEqual(t.counts(), [1, 1]);
+    }
+});
+
+test('listening, picture-in-picture and remote playback survive a hidden tab', () => {
+    for (const mode of ['audio','pip','remote','airplay']) {
+        const t = toolbar();
+        t.hide(true);
+        if (mode === 'audio') t.video.muted = false;
+        if (mode === 'pip') t.document.pictureInPictureElement = t.video;
+        if (mode === 'remote') t.video.remote = {state:'connected'};
+        if (mode === 'airplay') t.video.webkitCurrentPlaybackTargetIsWireless = true;
+        t.expire();
+        assert.deepEqual(t.counts(), [0, 0]);
+    }
+});
+
+test('private Cast tabs get neither floating buttons nor background suspension', () => {
+    for (const options of [{hash:'#emite-cast'}, {projection:true}]) {
+        const t = toolbar(options);
+        assert.ok(t.bar.hidden);
+        assert.equal(t.events.visibilitychange, undefined);
+        assert.equal(t.timers.size, 0);
+    }
+});
+
+test('go live drops the old playback before restarting', () => {
+    const t = toolbar();
+    t.elements['#live'].onclick();
+    assert.ok(t.bar.hidden);
+    assert.deepEqual(t.counts(), [1, 1]);
+    assert.equal(t.timers.size, 0);
 });

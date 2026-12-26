@@ -26,7 +26,7 @@ Expand-Archive $pythonZip -DestinationPath $runtime -Force
 Add-Content "$runtime/python312._pth" 'libs' -Encoding ascii
 python -m pip install --python-version 3.12 --platform win_amd64 --implementation cp --abi cp312 --only-binary=:all: --ignore-installed --no-compile --no-deps --upgrade --target "$runtime/libs" -r requirements.txt
 if ($LASTEXITCODE) {throw 'Failed to install media dependencies'}
-Copy-Item 'media.py','viewer.html','frames.html','requirements.txt','../data/airplay-video','../data/lan/hls.min.js','../data/lan/LICENSE.hls.js' -Destination $runtime -Force
+Copy-Item 'media.py','viewer.html','frames.html','requirements.txt','../data/airplay-video','../data/lan/hls.min.js','../data/lan/watch.js','../data/lan/player.css','../data/lan/join.css','../data/lan/LICENSE.hls.js' -Destination $runtime -Force
 & "$runtime/python.exe" -B -X utf8 test_media.py
 if ($LASTEXITCODE) {throw 'Codec and receiver tests failed'}
 & "$runtime/python.exe" -B -X utf8 ../src/tests/test-airplay-video.py

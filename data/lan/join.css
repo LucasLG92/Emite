@@ -2,7 +2,7 @@
   color-scheme: dark;
   font-family: Inter, system-ui, sans-serif;
   background: #171717;
-  color: #e6e6e6;
+  color: #f0faf7;
 }
 
 * { box-sizing: border-box; }
@@ -14,25 +14,25 @@ body { margin: 0; }
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background-color: #171717;
+  background-color: #0d1a1f;
   background-image:
-    radial-gradient(ellipse at 42% 26%, #d1d1d110, transparent 58%),
-    linear-gradient(#d1d1d109 1px, transparent 1px),
-    linear-gradient(90deg, #d1d1d109 1px, transparent 1px);
-  background-size: auto, 2.5rem 2.5rem, 2.5rem 2.5rem;
+    radial-gradient(ellipse at 50% 30%, #25645544, transparent 65%),
+    radial-gradient(#8edfc526 1px, transparent 1px);
+  background-size: auto, 1.55rem 1.55rem;
 }
 
 .panel {
   width: min(100%, 28rem);
   min-width: 0;
   padding: clamp(1.4rem, 5vw, 2.5rem);
-  background: #1c1c1c;
-  border: 1px solid #363636;
+  background: #14282e;
+  border: 1px solid #335056;
   border-radius: 1.25rem;
   box-shadow: 0 1.25rem 5rem #08080855;
 }
 
 .brand {
+  color: #94f5da;
   display: flex;
   align-items: center;
   gap: .65rem;
@@ -48,8 +48,8 @@ body { margin: 0; }
   height: 2.05rem;
   flex: none;
   border-radius: .65rem;
-  background-color: #333333;
-  color: #fff;
+  background-color: #214841;
+  color: #89f0d0;
 }
 
 .mark::before, .mark::after {
@@ -93,8 +93,8 @@ input, button {
 
 input {
   padding: .62rem .9rem;
-  border: 1px solid #676767;
-  background: #161616;
+  border: 1px solid #557076;
+  background: #0b1c21;
   color: #fff;
   font-family: ui-monospace, monospace;
   font-size: 1.2rem;
@@ -115,7 +115,7 @@ p {
   margin: .55rem 0 0;
   font-size: .9rem;
   line-height: 1.5;
-  color: #b9b9b9;
+  color: #bfd1d1;
 }
 
 button {
@@ -126,17 +126,29 @@ button {
   margin-top: 1.5rem;
   padding: .65rem 1rem;
   border: 1px solid transparent;
-  background: #e6e6e6;
-  color: #171717;
+  background: #82eed3;
+  color: #0c2526;
   font-weight: 650;
   cursor: pointer;
 }
 
 .arrow { font-size: 1.18em; line-height: 1; }
 @media (hover: hover) {
-  button:hover { background: #f5f5f5; }
+  button:hover { background: #a7ffe9; }
 }
-button:active { background: #c7c7c7; }
+button:active { background: #68d3b8; }
 button[aria-disabled="true"] { cursor: progress; }
-:focus-visible { outline: 3px solid #bcbcbc; outline-offset: 3px; }
+:focus-visible { outline: 3px solid #fbcb87; outline-offset: 3px; }
 [hidden] { display: none !important; }
+
+.panel button[aria-disabled=true] { background: #26443f; color: #a6cfca; }
+.panel button[aria-disabled=true] .play { display: none; }
+:focus-visible { outline-color: #fbcb87; }
+@media (max-height: 460px) {
+  .entry { padding: .7rem; }
+  .panel { padding: 1rem 1.4rem; }
+  .brand {
+  color: #94f5da; margin-bottom: .7rem; }
+  .panel h1 { font-size: 1.55rem; }
+  .panel button, .panel form { margin-top: .8rem; }
+}

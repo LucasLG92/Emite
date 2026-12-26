@@ -5,8 +5,9 @@
     <file alias="join.css">lan/join.css</file>
     <file alias="player.html">lan/player.html</file>
     <file alias="player.css">lan/player.css</file>
+    <file alias="watch.js">lan/watch.js</file>
     <file alias="player.js">lan/player.js</file>
-    <file alias="hls.js" compressed="true">lan/hls.min.js</file>
+    <file alias="hls.js">lan/hls.min.js</file>
   </gresource>
   <gresource prefix="/local/emite">
     <file>emite.css</file>

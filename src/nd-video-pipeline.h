@@ -20,6 +20,25 @@ nd_video_processor_name (NdVideoProcessor processor)
   return names[processor];
 }
 
+/* Bound software encoder parallelism on high-core-count desktops. */
+static inline guint
+nd_video_x264_threads (guint fps)
+{
+  return MIN (g_get_num_processors (), fps > 30 ? 6u : 4u);
+}
+
+static inline void
+nd_video_configure_lan_x264 (GstElement *encoder, guint kbps, guint fps, guint segment_seconds)
+{
+  gst_util_set_object_arg (G_OBJECT (encoder), "speed-preset", "veryfast");
+  gst_util_set_object_arg (G_OBJECT (encoder), "tune", "zerolatency");
+  g_object_set (encoder,
+                "threads", nd_video_x264_threads (fps),
+                "bitrate", kbps,
+                "key-int-max", segment_seconds * fps,
+                NULL);
+}
+
 static inline GstElement *
 nd_video_nvenc_new (const char *name, guint bitrate_kbps, gint gop_size)
 {

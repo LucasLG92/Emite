@@ -26,4 +26,5 @@ const char *nd_lan_share_get_code (NdLanShare *self);
 void nd_lan_share_publish_name (NdLanShare *self, AvahiClient *client, guint ifindex);
 const char *nd_lan_share_get_name (NdLanShare *self);
 char *nd_lan_share_invitation (NdLanShare *self, const char *hostname);
+gboolean nd_lan_share_is_idle (NdLanShare *self);
 gboolean nd_lan_share_is_ready (NdLanShare *self);

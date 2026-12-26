@@ -50,6 +50,9 @@ namespace Emite {
             session=new Session(IPAddress.Loopback);
             try {
                 Render();
+                var meter=new UsageMeter();
+                check(resources.Visible && meter.Read(0,session.WorkerHandle).Contains("RAM ") &&
+                      meter.Read(1000,session.WorkerHandle).Contains("%"),"CPU and memory in live view");
                 check(!home.Visible && live.Visible && start.Text=="Stop sharing","Session controls");
                 Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.E));
                 check(!eco && !ecoLive.Selected,"Change Eco without restarting");
@@ -182,6 +185,8 @@ namespace Emite {
                 Check(Encoding.UTF8.GetString(Get(url)).Contains("hls.min.js") &&
                       Get(url+"hls.min.js").Length>10000,"Web player loads without encoding");
                 session.RefreshWeb();
+                Check(Get(url+"watch.js").Length>0 && Get(url+"player.css").Length>0 &&
+                      Get(url+"join.css").Length>0, "Watch controls and styles are packaged");
                 Check(!session.HasViewer && session.MediaStatus=="","Invitation alone leaves the HLS worker asleep");
                 var waiting=Task.Run(()=> {
                     try {Get(url+"video.m3u8");return false;}
@@ -202,6 +207,10 @@ namespace Emite {
                           Encoding.UTF8.GetString(first.Result).Contains("#EXTINF:") &&
                           Encoding.UTF8.GetString(second.Result).Contains("#EXTINF:") &&
                           session.MediaStatus=="READY","Concurrent players receive video on the same link");
+                    var meter=new UsageMeter();
+                    meter.Read(0,IntPtr.Zero);
+                    Check(meter.Read(1000,session.WorkerHandle).Contains("CPU …") &&
+                          meter.Read(2000,session.WorkerHandle).Contains("%"),"Reset CPU baseline when encoder starts");
                     Interlocked.Add(ref now,29999);
                     session.RefreshWeb();
                     Check(session.MediaStatus=="READY","Keep encoder during viewer grace period");
@@ -294,7 +303,13 @@ namespace Emite {
                         string id=viewer.ResponseHeaders["X-Emite-Frame"];
                         viewer.Headers["X-Emite-Frame"]=id;
                         Check(id!=null && viewer.DownloadData(frame).Length==0,"No repeat payload for an unchanged slide");
+                        viewer.Headers["X-Emite-Frame"]=id;
+                        viewer.Headers["X-Emite-Wait"]="1";
+                        var pending=Task.Run(()=>viewer.DownloadData(frame));
+                        Check(SpinWait.SpinUntil(()=>session.PendingFrames>0,2000),"Unchanged slides hold a single request");
                         session.Show(null);
+                        Check(pending.Wait(2000) && pending.Result.SequenceEqual(session.PublishedFrame) &&
+                              session.PendingFrames==0,"Privacy wakes waiting viewers with the new card");
                         viewer.Headers["X-Emite-Frame"]=id;
                         Check(viewer.DownloadData(frame).Length>0 && viewer.ResponseHeaders["X-Emite-Frame"]!=id &&
                               session.IsSilent,"Privacy always invalidates the last frame");
