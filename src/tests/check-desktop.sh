@@ -18,6 +18,8 @@ xdotool windowsize "$window" 460 700
 snapshot compact
 xdotool mousemove --window "$window" 235 648 click 1
 snapshot review
+grep -q 'Reviewed source before capture' desktop-check/ui.log
+if grep -q 'Confirmed source for capture' desktop-check/ui.log; then exit 1; fi
 xdotool windowsize "$window" 920 630
 sleep 1
 xdotool mousemove --window "$window" 730 210 click 1
@@ -25,6 +27,7 @@ snapshot screen
 xdotool mousemove --window "$window" 760 590 click 1
 sleep 1
 snapshot live
+grep -q 'Confirmed source for capture' desktop-check/ui.log
 xdotool windowfocus "$window" key ctrl+shift+p
 snapshot privacy
 if grep -E 'CRITICAL|Theme parser error|assertion .*failed' desktop-check/ui.log; then

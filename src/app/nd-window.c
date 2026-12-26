@@ -2958,9 +2958,16 @@ source_below_fold (NdWindow *self)
   GtkWidget *scroll = gtk_widget_get_ancestor (workspace, GTK_TYPE_SCROLLED_WINDOW);
   if (!scroll || !gtk_widget_get_mapped (scroll))
     return FALSE;
+  if (!gtk_widget_has_css_class (GTK_WIDGET (self), "emite-compact"))
+    return FALSE;
+  GtkAdjustment *adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll));
+  double remaining = gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment)
+                     - gtk_adjustment_get_value (adjustment);
+  /* Review both choices and the audio setting. On very short displays
+   * stop scrolling once the heading reaches the top of the viewport. */
   graphene_point_t origin = GRAPHENE_POINT_INIT (0, 0), point;
-  return gtk_widget_compute_point (workspace, scroll, &origin, &point) &&
-         point.y > MAX (10, gtk_widget_get_height (scroll) - 145);
+  return remaining > 1 && gtk_widget_compute_point (workspace, scroll, &origin, &point) &&
+         point.y > 8;
 }
 
 static void
@@ -3168,8 +3175,12 @@ begin_clicked (GtkButton *button, NdWindow *self)
   if (source_below_fold (self))
     {
       review_source (self);
+      if (self->test_mode)
+        g_print ("Reviewed source before capture\n");
       return;
     }
+  if (self->test_mode)
+    g_print ("Confirmed source for capture\n");
   self->retried = FALSE;
   begin_capture (self, FALSE, FALSE);
 }
@@ -3752,7 +3763,7 @@ make_source_option (const char *title, const char *description, const char *icon
   gtk_widget_add_css_class (symbol, "emite-source-icon");
   gtk_box_append (GTK_BOX (row), symbol);
 
-  GtkWidget *check = gtk_image_new_from_icon_name ("emblem-ok-symbolic");
+  GtkWidget *check = gtk_label_new ("✓");
   gtk_widget_add_css_class (check, "emite-source-check");
   gtk_widget_set_valign (check, GTK_ALIGN_START);
   gtk_box_append (GTK_BOX (row), check);
