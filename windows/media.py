@@ -87,22 +87,29 @@ class Encoder:
             self.sound.layout = "stereo"
             self.sound.bit_rate = 128000
         self.last = self.picture = None
+        self.scaler = av.video.reformatter.VideoReformatter()
+        self.padding = self.padding_size = None
 
     def push(self, jpeg, muted):
         if jpeg is not self.last:
             frame = self.decoder.decode(av.Packet(jpeg))[0]
             ratio = min(1280 / frame.width, 720 / frame.height)
             w, h = (max(2, int(dim * ratio / 2) * 2) for dim in (frame.width, frame.height))
-            frame = frame.reformat(width=w, height=h, format="yuv420p")
-            if (w, h) != (1280, 720):
-                graph = av.filter.Graph()
+            frame = self.scaler.reformat(frame, width=w, height=h, format="yuv420p")
+            if (w, h) == (1280, 720):
+                self.padding = self.padding_size = None
+            else:
                 frame.time_base = fractions.Fraction(1, FPS)
-                graph.link_nodes(graph.add_buffer(template=frame),
-                                 graph.add("pad", "1280:720:(ow-iw)/2:(oh-ih)/2"),
-                                 graph.add("buffersink"))
-                graph.configure()
-                graph.push(frame)
-                frame = graph.pull()
+                # Only keep the active geometry. Switching windows can change it at any time.
+                if self.padding_size != (w, h):
+                    graph = av.filter.Graph()
+                    graph.link_nodes(graph.add_buffer(template=frame),
+                                     graph.add("pad", "1280:720:(ow-iw)/2:(oh-ih)/2"),
+                                     graph.add("buffersink"))
+                    graph.configure()
+                    self.padding, self.padding_size = graph, (w, h)
+                self.padding.push(frame)
+                frame = self.padding.pull()
             self.picture, self.last = frame, jpeg
         self.picture.pts = self.index
         self.picture.time_base = fractions.Fraction(1, FPS)

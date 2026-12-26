@@ -202,6 +202,8 @@ namespace Emite {
                 case Keys.S:button=start;break;
                 case Keys.M:button=mini;break;
                 case Keys.W:button=change;break;
+                case Keys.E:button=ecoLive;break;
+                case Keys.A:button=mute;break;
                 default:return;
             }
             if(button==mini && compact!=null) compact.Close();
@@ -238,7 +240,7 @@ namespace Emite {
         void SyncMini() {
             if(compact==null) return;
             miniStatus.Text=hidden?T("Private","Privacidad"):paused?T("Frozen","Congelada"):
-                missing?T("Waiting","En espera"):status.Text;
+                standby || missing?T("Waiting","En espera"):muted?T("Muted","Silenciado"):status.Text;
             foreach(var small in compact.Controls.OfType<Tile>()) {
                 var original=small.Tag as Tile;
                 if(original==null) continue;

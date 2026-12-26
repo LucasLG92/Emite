@@ -4,6 +4,14 @@
 
 ## English
 
+### In development on main
+
+- **Eco mode** limits capture to 5 fps for slides and text. Toggle it before or during a presentation with the button, or press `Ctrl + Shift + E` while presenting. Both modes reduce the capture rate on still images. The rate next to the timer measures successful captures on your PC. Receiver playback may differ.
+- **Mute stream** or `Ctrl + Shift + A` silences encoded audio without hiding video if you started with system audio. The mute setting survives Freeze and Privacy. Windows controls Miracast audio separately.
+- **Share by link without audio** waits for the first viewer. Capture pauses after five seconds without frame requests and resumes on demand. A background tab stops requesting frames. Anyone with the link can restart viewing until you stop the session. Use Privacy for sensitive material.
+
+### Stable downloads
+
 [Install Emite for Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) and open it from Start.
 
 [Download the portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extract the entire ZIP and open **Emite.exe**. Keep the runtime folder and QRCoder.dll next to the executable.
@@ -30,6 +38,14 @@ Zoom, Freeze, Privacy, Stop and Mini use Ctrl + Shift + Z, F, P, S and M respect
 Use a trusted private network. The invitation grants access to unencrypted HTTP. Keep the QR and URL private. If you share a whole monitor, move Emite off it. HLS uses temporary video segments and can lag by several seconds. Check the actual display before opening sensitive information. Stop ends the invitation. If a receiver cannot connect, check local network isolation, the selected interface and private network permissions.
 
 ## Español
+
+### En desarrollo en main
+
+- **Modo Eco** limita la captura a 5 fps para diapositivas y texto. Usa el botón antes o durante la presentación, o pulsa `Ctrl + Mayús + E` mientras emites. Ambos modos reducen la frecuencia si la imagen no cambia. La cifra junto al temporizador indica las capturas por segundo en tu PC. La reproducción en el receptor puede variar.
+- **Silenciar emisión** o `Ctrl + Mayús + A` silencia el audio codificado sin ocultar el vídeo si activaste el audio del sistema al empezar. Se conserva el silencio al congelar o usar Privacidad. Windows controla por separado el sonido de Miracast.
+- **Compartir por enlace sin audio** espera al primer espectador. La captura se pausa tras cinco segundos sin peticiones de imagen y se reanuda al recibirlas. Una pestaña en segundo plano deja de solicitarlas. Cualquiera con el enlace puede volver a ver la emisión hasta que la detengas. Usa Privacidad para el contenido sensible.
+
+### Descargas estables
 
 [Instala Emite para Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) y ábrelo desde Inicio.
 

@@ -9,6 +9,21 @@ using System.Windows.Forms;
 using QRCoder;
 
 namespace Emite {
+    // The UI clock ticks at 100 ms. Back off on still slides, not on moving video.
+    sealed class CapturePace {
+        int repeats,skip;
+        public void Reset() {repeats=skip=0;}
+        public bool Due() {
+            if(skip==0) return true;
+            skip--;
+            return false;
+        }
+        public void Recorded(bool changed,bool eco) {
+            repeats=changed?0:Math.Min(repeats+1,5);
+            skip=repeats==5?(eco?4:2):(eco?1:0);
+        }
+    }
+
     sealed partial class MainWindow : Form {
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         bool es=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="es";
@@ -18,12 +33,16 @@ namespace Emite {
         readonly Tile[] destinations=new Tile[4];
         Tile settings,start,window,screen,audio,manual,copy,zoom,freeze,privacy,mini,restore,change;
         Label first,second,devices,summary,description,status,details,liveSource,instructions,elapsed;
-        bool paused,hidden,large,missing,full,sound,stalled;
+        bool paused,hidden,large,missing,full,sound,stalled,standby,eco,muted;
+        readonly CapturePace pace=new CapturePace();
+        Tile ecoChoice,ecoLive,mute;
         Task<byte[]> pending;
         readonly System.Diagnostics.Stopwatch captureTime=new System.Diagnostics.Stopwatch();
         const int CaptureLimitMs=2500;
         int revision,mode;
-        DateTime began;
+        readonly System.Diagnostics.Stopwatch uptime=new System.Diagnostics.Stopwatch();
+        long sampledAt;
+        int captures;
         Session session;
         Capture source;
         Projection projection;
@@ -57,13 +76,18 @@ namespace Emite {
             var brand=Theme.Label(this,54,6,110,38,"Emite",17,true);
             Theme.Drag(this,brand);
             settings=new Tile(this,650,7,111,36,"\uE713","plain",Settings);
+            mute=new Tile(this,576,7,185,36,"\uE74F","",delegate {
+                muted=!muted;
+                session.Mute(muted);
+                Render();
+            });
             var minimize=new Tile(this,769,13,24,24,"\uE921","circle",delegate {WindowState=FormWindowState.Minimized;});
             restore=new Tile(this,806,13,24,24,"\uE922","circle",Maximize);
             var close=new Tile(this,843,13,24,24,"\uE711","circle",Close);
             minimize.AccessibleName="Minimize / Minimizar";
             restore.AccessibleName="Maximize / Maximizar";
             close.AccessibleName="Close / Cerrar";
-            foreach(Control c in new Control[]{settings,minimize,restore,close}) c.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+            foreach(Control c in new Control[]{settings,mute,minimize,restore,close}) c.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             home.Bounds=live.Bounds=new Rectangle(82,73,716,410);
             home.BackColor=live.BackColor=Theme.Ink;
             Controls.Add(home);Controls.Add(live);
@@ -84,6 +108,7 @@ namespace Emite {
             window=new Tile(home,328,62,387,59,"\uE8A7","choice",delegate {full=false;Render();});
             screen=new Tile(home,328,128,387,59,"\uE7F4","choice",delegate {full=true;Render();});
             audio=new Tile(home,328,204,387,57,"\uE767","switch",delegate {sound=!sound;Render();});
+            ecoChoice=new Tile(home,328,268,387,57,"\uE945","switch",ToggleEco);
             summary=Theme.Label(this,96,511,445,25,"",14,true);
             description=Theme.Label(this,96,536,445,24,"",13);
             start=new Tile(this,575,514,208,46,"\uE768","primary",Toggle);
@@ -92,7 +117,14 @@ namespace Emite {
             clock.Tick+=delegate {
                 UpdateOutput();
                 if(session==null) return;
-                elapsed.Text=(DateTime.UtcNow-began).ToString(@"hh\:mm\:ss");
+                long now=uptime.ElapsedMilliseconds;
+                if(now-sampledAt>=1000) {
+                    var rate=captures*1000.0/(now-sampledAt);
+                    elapsed.Text=uptime.Elapsed.ToString(@"hh\:mm\:ss")+
+                        (hidden || paused || standby || missing?"":"  ·  "+rate.ToString("0.#")+" fps");
+                    sampledAt=now;
+                    captures=0;
+                }
                 TickFrame();
             };
             FormClosing+=delegate {Stop();};
@@ -160,14 +192,25 @@ namespace Emite {
             freeze=new Tile(live,524,161,182,46,"\uE769","",delegate {paused=!paused;session.Freeze(paused);revision++;Render();});
             privacy=new Tile(live,331,217,182,46,"\uED1A","",delegate {SetPrivacy(!hidden);});
             mini=new Tile(live,524,217,182,46,"\uE8A7","",Mini);
-            change=new Tile(live,331,273,375,42,"\uE8AB","",ChangeSource);
+            change=new Tile(live,331,273,216,42,"\uE8AB","",ChangeSource);
+            ecoLive=new Tile(live,558,273,148,42,"\uE945","",ToggleEco);
             instructions=Theme.Label(live,331,323,378,74,"",14);
+        }
+
+        void ToggleEco() {
+            eco=!eco;
+            pace.Reset();
+            Render();
         }
 
         void Render() {
             bool active=session!=null;
             live.Visible=active;home.Visible=!active;
-            settings.Enabled=!active;
+            settings.Visible=settings.Enabled=!active;
+            mute.Visible=mute.Enabled=active && sound;
+            mute.Glyph=muted?"\uE74F":"\uE767";
+            mute.Set(muted?T("Unmute stream","Activar sonido"):T("Mute stream","Silenciar emisión"),"",muted);
+            ecoChoice.Set(T("Eco mode","Modo Eco"),T("Up to 5 fps for slides and text","Hasta 5 fps para diapositivas y texto"),eco);
             settings.Set(T("Settings","Ajustes"));
             first.Text=T("Destination","Destino");
             second.Text=T("What to share","Qué compartir");
@@ -183,7 +226,8 @@ namespace Emite {
                 T("Web link only. Windows controls Miracast","Solo enlace web. Windows controla Miracast"):
                 T("Includes sound from all apps","Incluye el sonido de todas las aplicaciones"),sound);
             summary.Text=Destination+(mode==0?"":"  ·  "+targetName);
-            description.Text=SourceName+" · "+(sound?T("With audio","Con audio"):T("No audio","Sin audio"));
+            description.Text=SourceName+" · "+(muted?T("Muted","Silenciado"):sound?T("With audio","Con audio"):T("No audio","Sin audio"));
+            if(eco) description.Text+=" · Eco";
             if(local!=null && IPAddress.IsLoopback(local)) description.Text+=T(" · This PC only"," · Solo este PC");
             start.Style=active?"stop":"primary";start.Glyph=active?"\uE71A":"\uE768";
             start.Set(active?T("Stop sharing","Detener emisión"):T("Start sharing","Empezar a compartir"));
@@ -192,16 +236,20 @@ namespace Emite {
             freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
             privacy.Set(hidden?T("Show","Mostrar"):T("Privacy","Privacidad"),"",hidden);
             change.Set(full?T("Change screen","Cambiar de pantalla"):T("Change window","Cambiar de ventana"));
+            ecoLive.Set(eco?T("Eco on","Eco activo"):T("Eco off","Eco inactivo"),"",eco);
             privacy.Enabled=!stalled || pending==null;
             mini.Set("Mini");copy.Set(T("Copy link","Copiar enlace"));
-            zoom.Enabled=!hidden && !paused;freeze.Enabled=!hidden;
+            zoom.Enabled=!hidden && !paused;freeze.Enabled=!hidden && (!standby || paused);
             status.Text=hidden?T("Privacy on","Privacidad activada"):paused?T("Frozen","Imagen congelada"):
+                standby?T("Waiting for viewers","Esperando espectadores"):
                 missing?T("Waiting for source","Esperando la fuente"):T("Sharing","Emitiendo");
             liveSource.Text=source==null?SourceName:source.ToString();
             instructions.Text=stalled?T("Capture timed out. Restore the source or choose another one. Press Show when ready.",
                 "La captura tardó demasiado. Recupera la fuente o elige otra. Pulsa Mostrar cuando estés listo."):
                 hidden?T("Check your selection above. Press Show to resume with the same link and QR code.",
                 "Revisa la selección de arriba. Pulsa Mostrar para reanudar con el mismo enlace y QR."):
+                standby?T("Capture starts when someone opens the link. Share the QR only on trusted networks.",
+                "La captura se inicia cuando alguien abre el enlace. Comparte el QR solo en redes de confianza."):
                 T("Share the QR only on trusted networks. Check the display before opening private content. Buffered video and audio may continue briefly.",
                 "Usa el QR solo en redes de confianza. Comprueba la pantalla antes de abrir información privada. Puede quedar vídeo y audio en el búfer.");
             SyncMini();
@@ -224,7 +272,9 @@ namespace Emite {
             try {
                 OpenOutput();
                 qr.Image=MakeQr(session.Url);
-                began=DateTime.UtcNow;elapsed.Text="00:00:00";
+                sampledAt=captures=0;
+                uptime.Restart();
+                elapsed.Text="00:00:00";
                 details.Text=IPAddress.IsLoopback(local)?T("Local preview on this PC only","Vista local solo en este PC"):
                     T("Scan the QR code or copy the link.","Escanea el QR o copia el enlace.");
                 revision++;missing=true;Render();clock.Start();TickFrame();
@@ -258,7 +308,7 @@ namespace Emite {
         }
 
         void Stop() {
-            revision++;clock.Stop();
+            revision++;clock.Stop();uptime.Stop();
             if(compact!=null) compact.Close();
             if(projection!=null) {projection.Dispose();projection=null;}
             previous="";
@@ -266,7 +316,8 @@ namespace Emite {
             session=null;source=null;
             var old=qr.Image;qr.Image=null;if(old!=null) old.Dispose();
             pending=null;
-            paused=hidden=large=missing=stalled=false;
+            pace.Reset();
+            paused=hidden=large=missing=stalled=muted=standby=false;
             Render();
         }
 
@@ -277,7 +328,19 @@ namespace Emite {
 
         async void TickFrame() {
             if(session==null || paused || hidden) return;
+            // Only a silent, link-only session can sleep. Receivers and audio
+            // streams must keep their own playback clocks running.
+            bool idle=mode==0 && !sound && !session.HasViewer;
+            if(standby!=idle) {
+                standby=idle;
+                revision++;
+                pace.Reset();
+                if(idle) session.Show(null);
+                Render();
+            }
+            if(standby) return;
             if(pending!=null) {CheckCaptureTime(captureTime.ElapsedMilliseconds);return;}
+            if(!pace.Due()) return;
             int id=revision;
             var item=source;
             bool magnify=large;
@@ -293,8 +356,10 @@ namespace Emite {
             if(id!=revision || session==null) return;
             CheckCaptureTime(captureTime.ElapsedMilliseconds);
             if(hidden) return;
-            session.Show(data);
-            if(projection!=null && !projection.IsDisposed) projection.Frame(data);
+            if(data!=null) captures++;
+            bool changed=session.Show(data);
+            pace.Recorded(changed,eco);
+            if(changed && projection!=null && !projection.IsDisposed) projection.Frame(data);
             if(missing!=(data==null)) {missing=data==null;Render();}
         }
 

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emite</title>
+<style>
+body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:#10232a;color:#ecfaf6;text-align:center;font:17px/1.5 system-ui}
+strong{font-size:1.5rem;color:#82eed3}
+button{color:#10232a;background:#82eed3;border:0;border-radius:2rem;padding:.65rem 1.4rem;cursor:pointer;font:inherit}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+</style>
+<section><strong>Emite</strong><p role="status"></p><button hidden></button></section>
+<img hidden alt="Emite">
+<script>
+const es = /^es\b/i.test(navigator.language);
+document.documentElement.lang = es ? 'es' : 'en';
+const panel = document.querySelector('section');
+const label = document.querySelector('p');
+const button = document.querySelector('button');
+const image = document.querySelector('img');
+button.textContent = es ? 'Volver a intentar' : 'Try again';
+let url, revision, request, timer, failures = 0;
+
+function clearFrame() {
+  clearTimeout(timer);
+  if (request) request.abort();
+  request = null;
+  image.hidden = true;
+  image.removeAttribute('src');
+  if (url) URL.revokeObjectURL(url);
+  revision = url = null;
+  panel.hidden = false;
+}
+
+async function refresh() {
+  if (document.hidden || request) return;
+  const controller = request = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 3000);
+  let next;
+  try {
+    const response = await fetch('frame?t=' + Date.now(), {
+      signal: controller.signal, cache: 'no-store',
+      headers: revision ? {'X-Emite-Frame': revision} : {}
+    });
+    if (!response.ok) throw new Error();
+    if (response.status !== 204) {
+      next = URL.createObjectURL(await response.blob());
+      const buffer = new Image();
+      buffer.src = next;
+      await buffer.decode();
+      if (request !== controller) return;
+      if (controller.signal.aborted) throw new Error();
+      image.src = next;
+      if (url) URL.revokeObjectURL(url);
+      url = next;
+      next = null;
+      revision = response.headers.get('X-Emite-Frame');
+      image.hidden = false;
+      panel.hidden = true;
+    }
+    if (request !== controller) return;
+    failures = 0;
+    timer = setTimeout(refresh, 160);
+  } catch {
+    if (request !== controller) return;
+    clearFrame();
+    if (++failures <= 3) {
+      label.textContent = es ? 'Reconectando…' : 'Reconnecting…';
+      timer = setTimeout(refresh, 1000 * 2 ** (failures - 1));
+    } else {
+      label.textContent = es ? 'Comprueba que la emisión sigue activa.' : 'Check that the stream is still live.';
+      button.hidden = false;
+    }
+  } finally {
+    clearTimeout(deadline);
+    if (next) URL.revokeObjectURL(next);
+    if (request === controller) request = null;
+  }
+}
+
+function start() {
+  clearFrame();
+  button.hidden = true;
+  label.textContent = es ? 'Conectando…' : 'Connecting…';
+  failures = 0;
+  refresh();
+}
+button.onclick = start;
+image.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+document.addEventListener('visibilitychange', () => document.hidden ? clearFrame() : start());
+window.addEventListener('pagehide', clearFrame);
+window.addEventListener('pageshow', event => { if (event.persisted) start(); });
+start();
+</script>
+</html>

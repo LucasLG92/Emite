@@ -399,7 +399,7 @@ touch_media (NdLanShare *self, GError **error)
 
 /* HLS players can retain their previous playlist across sleep. Keep media
  * sequence numbers increasing and identify the new encoder timeline. */
-static char *
+static GBytes *
 read_playlist (NdLanShare *self)
 {
   if (!self->directory)
@@ -409,15 +409,13 @@ read_playlist (NdLanShare *self)
                                  self->sequence_base, &self->next_sequence);
 }
 
+static void respond_bytes (SoupServerMessage *message, const char *mime, GBytes *bytes);
+
 static void
-respond_playlist (SoupServerMessage *message, const char *playlist)
+respond_playlist (SoupServerMessage *message, GBytes *playlist)
 {
   if (playlist)
-    {
-      soup_server_message_set_response (message, "application/vnd.apple.mpegurl", SOUP_MEMORY_COPY,
-                                        playlist, strlen (playlist));
-      soup_server_message_set_status (message, SOUP_STATUS_OK, NULL);
-    }
+    respond_bytes (message, "application/vnd.apple.mpegurl", playlist);
   else
     {
       soup_message_headers_append (soup_server_message_get_response_headers (message), "Retry-After", "1");
@@ -426,7 +424,7 @@ respond_playlist (SoupServerMessage *message, const char *playlist)
 }
 
 static void
-finish_waiters (NdLanShare *self, const char *playlist)
+finish_waiters (NdLanShare *self, GBytes *playlist)
 {
   while (self->waiting && self->waiting->len)
     {
@@ -463,7 +461,7 @@ static gboolean
 first_playlist (gpointer data)
 {
   g_autoptr(NdLanShare) self = g_object_ref (data);
-  g_autofree char *playlist = read_playlist (self);
+  g_autoptr(GBytes) playlist = read_playlist (self);
   if (!playlist && g_get_monotonic_time () < self->startup_deadline && self->waiting->len)
     return G_SOURCE_CONTINUE;
   self->startup_timer = 0;
@@ -669,7 +667,7 @@ serve (SoupServer *server, SoupServerMessage *message, const char *path,
 
   if (manifest)
     {
-      g_autofree char *playlist = read_playlist (self->producer ? self->producer : self);
+      g_autoptr(GBytes) playlist = read_playlist (self->producer ? self->producer : self);
       if (playlist || !self->create_source || g_get_monotonic_time () >= self->startup_deadline)
         respond_playlist (message, playlist);
       else
@@ -687,7 +685,7 @@ serve (SoupServer *server, SoupServerMessage *message, const char *path,
     {
       NdLanShare *media = self->producer ? self->producer : self;
       if (generation == media->generation && index >= media->next_sequence - media->sequence_base)
-        g_free (read_playlist (media));
+        g_bytes_unref (read_playlist (media));
       if (generation != media->generation || index >= media->next_sequence - media->sequence_base)
         {
           soup_server_message_set_status (message, SOUP_STATUS_NOT_FOUND, NULL);

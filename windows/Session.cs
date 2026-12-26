@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -17,18 +18,39 @@ namespace Emite {
         readonly string host;
         readonly SemaphoreSlim slots = new SemaphoreSlim(48);
         readonly byte[] hidden;
-        volatile byte[] current;
+        // Publish the revision and pixels together so a viewer cannot miss a privacy change.
+        sealed class Frame {
+            public readonly byte[] Data;
+            public readonly int Id;
+            public Frame(byte[] data,int id) {Data=data;Id=id;}
+        }
+        volatile Frame current;
+        long lastViewer;
+        readonly System.Diagnostics.Stopwatch age=System.Diagnostics.Stopwatch.StartNew();
+        public bool HasViewer {
+            get {
+                long seen=Interlocked.Read(ref lastViewer);
+                return seen!=0 && age.ElapsedMilliseconds-seen<5000;
+            }
+        }
         volatile bool stopped;
         Media media;
-        bool frozen;
+        bool frozen,muted;
+        [DllImport("msvcrt.dll",CallingConvention=CallingConvention.Cdecl)]
+        static extern int memcmp(byte[] left,byte[] right,UIntPtr length);
         public string MediaStatus {get {return media==null?"":media.Status;}}
         public void EnableMedia(string kind,string target,int port,bool audio) {
-            media=new Media(kind,target,port,audio,Url,current);
+            media=new Media(kind,target,port,audio,Url,current.Data);
         }
         public void Freeze(bool value) {
             frozen=value;
-            if(media!=null && value) media.Update(current,true);
+            if(media!=null && value) media.Update(current.Data,true);
         }
+        public void Mute(bool value) {
+            muted=value;
+            if(media!=null) media.Update(current.Data,IsSilent);
+        }
+        internal bool IsSilent {get {return muted || frozen || current.Data==hidden;}}
         public string Url { get; private set; }
 
         public Session(IPAddress address) {
@@ -36,7 +58,7 @@ namespace Emite {
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(key);
             route = "/" + BitConverter.ToString(key).Replace("-", "") + "/";
             hidden = Card();
-            current = hidden;
+            current = new Frame(hidden,0);
             server = new TcpListener(address, 0);
             server.Start(48);
             host = server.LocalEndpoint.ToString();
@@ -69,14 +91,19 @@ namespace Emite {
             }
         }
 
-        public void Show(byte[] bytes) {
-            if(stopped) return;
-            current=bytes ?? hidden;
-            if(media!=null) media.Update(current,bytes==null || frozen);
+        public bool Show(byte[] bytes) {
+            if(stopped) return false;
+            var old=current;
+            var next=bytes ?? hidden;
+            bool changed=old.Data!=next && (next==hidden || old.Data==hidden ||
+                old.Data.Length!=next.Length || memcmp(old.Data,next,(UIntPtr)next.Length)!=0);
+            if(changed) current=new Frame(next,old.Id+1);
+            if(media!=null) media.Update(current.Data,IsSilent);
+            return changed;
         }
         public void Dispose() {
             stopped = true;
-            current = hidden;
+            current = new Frame(hidden,0);
             server.Stop();
             if(media!=null) media.Dispose();
         }
@@ -97,17 +124,6 @@ namespace Emite {
                   catch (ObjectDisposedException) { return; }
             }
         }
-
-        const string Viewer = @"<!doctype html><meta charset=utf-8>
-<meta name=viewport content='width=device-width,initial-scale=1'><title>Emite</title>
-<style>body{margin:0;background:#10232a;color:#a6f1dc;font:18px system-ui;display:grid;place-items:center;height:100vh}
-img{width:100%;height:100vh;object-fit:contain;position:absolute;background:#10232a}img[hidden]{display:none}</style>
-<span>Emite · Waiting / En espera</span><img hidden alt='Emite'>
-<script>let view=document.querySelector('img'),last=0;
-function refresh(){const next=new Image();next.onload=()=>{last=Date.now();next.alt='Emite';view.replaceWith(next);view=next;setTimeout(refresh,160)};
-next.onerror=()=>{view.hidden=true;setTimeout(refresh,1200)};next.src='frame?t='+Date.now()}
-setInterval(()=>{if(Date.now()-last>3000)view.hidden=true},500);
-document.onclick=()=>document.documentElement.requestFullscreen?.();refresh()</script>";
 
         void Serve(TcpClient client) {
             client.ReceiveTimeout = 2500;
@@ -130,26 +146,40 @@ document.onclick=()=>document.documentElement.requestFullscreen?.();refresh()</s
             byte[] body=null;
             string type="text/html; charset=utf-8";
             bool cors=false;
-            if(file=="frame") {body=current; type="image/jpeg";}
-            else if(file=="") body=media==null?Encoding.UTF8.GetBytes(Viewer):
-                File.ReadAllBytes(Path.Combine(Media.Root,"viewer.html"));
-            else if(file!=null && media!=null) {
-                body=media.Read(file);
+            FileStream asset=null;
+            string revision="";
+            bool unchanged=false;
+            if(file=="frame") {
+                if(first[0]=="GET") Interlocked.Exchange(ref lastViewer,age.ElapsedMilliseconds+1);
+                var frame=current;
+                unchanged=header.IndexOf("\r\nX-Emite-Frame: "+frame.Id+"\r\n",StringComparison.OrdinalIgnoreCase)>=0;
+                revision="X-Emite-Frame: "+frame.Id+"\r\n";
+                body=frame.Data;
+                type="image/jpeg";
+            } else if(file=="") {
+                body=File.ReadAllBytes(Path.Combine(Media.Root,media==null?"frames.html":"viewer.html"));
+            } else if(file!=null && media!=null) {
+                asset=media.Open(file);
                 type=file=="hls.min.js"?"application/javascript":file=="video.m3u8"?
                      "application/vnd.apple.mpegurl":"video/mp2t";
-                cors=body!=null && file!="hls.min.js";
+                cors=asset!=null && file!="hls.min.js";
             }
-            string code=body==null?"404 Not Found":"200 OK";
-            if(body==null || first[0]=="OPTIONS") body=new byte[0];
-            string response="HTTP/1.1 "+code+"\r\nContent-Type: "+type+"\r\n"+
-                "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"+
-                (cors?"Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Range, Content-Type\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n":
-                      "Cross-Origin-Resource-Policy: same-origin\r\n")+
-                "Connection: close\r\nContent-Length: "+body.Length+"\r\n\r\n";
-            if(stopped) return;
-            var head=Encoding.ASCII.GetBytes(response);
-            stream.Write(head,0,head.Length);
-            if(first[0]=="GET") stream.Write(body,0,body.Length);
+            using(asset) {
+                bool found=body!=null || asset!=null;
+                string code=!found?"404 Not Found":unchanged?"204 No Content":"200 OK";
+                long length=!found || first[0]=="OPTIONS"?0:asset!=null?asset.Length:body.Length;
+                string response="HTTP/1.1 "+code+"\r\nContent-Type: "+type+"\r\n"+revision+
+                    "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"+
+                    (cors?"Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Range, Content-Type\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n":
+                          "Cross-Origin-Resource-Policy: same-origin\r\n")+
+                    (unchanged?"":"Content-Length: "+length+"\r\n")+"Connection: close\r\n\r\n";
+                if(stopped) return;
+                var head=Encoding.ASCII.GetBytes(response);
+                stream.Write(head,0,head.Length);
+                if(first[0]!="GET" || unchanged || length==0) return;
+                if(asset!=null) asset.CopyTo(stream,16384);
+                else stream.Write(body,0,body.Length);
+            }
         }
     }
 }

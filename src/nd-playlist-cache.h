@@ -11,7 +11,7 @@
 /* Owned by the producer and accessed on its server's main context. */
 typedef struct
 {
-  char *playlist;
+  GBytes *playlist;
   GStatBuf stat;
   guint generation;
   guint64 sequence_base;
@@ -21,7 +21,7 @@ typedef struct
 static inline void
 nd_playlist_cache_clear (NdPlaylistCache *cache)
 {
-  g_clear_pointer (&cache->playlist, g_free);
+  g_clear_pointer (&cache->playlist, g_bytes_unref);
 }
 
 static inline gboolean
@@ -33,10 +33,11 @@ nd_playlist_same_file (const GStatBuf *a, const GStatBuf *b)
          a->st_ctim.tv_sec == b->st_ctim.tv_sec && a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
 }
 
-/* Return a fresh string, matching read_playlist's original ownership.
+/* Callers own a reference to the immutable snapshot. In-flight HTTP responses
+ * can finish even if the encoder has since published another playlist.
  * Recheck effective read permission even on hits, without opening the file.
  * A different inode or a rewritten file always invalidates cached data. */
-static inline char *
+static inline GBytes *
 nd_playlist_cache_read (NdPlaylistCache *cache, const char *path, guint generation,
                         guint64 sequence_base, guint64 *next_sequence)
 {
@@ -51,7 +52,7 @@ nd_playlist_cache_read (NdPlaylistCache *cache, const char *path, guint generati
       cache->sequence_base == sequence_base && nd_playlist_same_file (&cache->stat, &before))
     {
       *next_sequence = MAX (*next_sequence, cache->next);
-      return g_strdup (cache->playlist);
+      return g_bytes_ref (cache->playlist);
     }
   nd_playlist_cache_clear (cache);
   g_autofree char *body = NULL;
@@ -81,9 +82,7 @@ nd_playlist_cache_read (NdPlaylistCache *cache, const char *path, guint generati
       next++;
     }
   *next_sequence = MAX (*next_sequence, next);
-  if (!generation)
-    cache->playlist = g_steal_pointer (&body);
-  else
+  if (generation)
     {
       GString *out = g_string_new_len (body, sequence - body);
       g_string_append_printf (out, "%s%" G_GUINT64_FORMAT, prefix, sequence_base + local);
@@ -92,11 +91,14 @@ nd_playlist_cache_read (NdPlaylistCache *cache, const char *path, guint generati
       if (local == 0)
         g_string_append (out, "#EXT-X-DISCONTINUITY\n");
       g_string_append (out, first);
-      cache->playlist = g_string_free (out, FALSE);
+      g_free (body);
+      body = g_string_free (out, FALSE);
     }
+  gsize length = strlen (body);
+  cache->playlist = g_bytes_new_take (g_steal_pointer (&body), length);
   cache->stat = after;
   cache->generation = generation;
   cache->sequence_base = sequence_base;
   cache->next = next;
-  return g_strdup (cache->playlist);
+  return g_bytes_ref (cache->playlist);
 }

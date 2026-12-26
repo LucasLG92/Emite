@@ -17,6 +17,8 @@ namespace Emite {
             Render();
             check(home.Visible && !live.Visible && destinations[0].Selected &&
                   window.Selected && !audio.Selected,"Window-only default with audio off");
+            ecoChoice.PerformClick();
+            check(eco && ecoChoice.Selected && description.Text.Contains("Eco"),"Eco in setup summary");
             screen.PerformClick();
             audio.PerformClick();
             check(screen.Selected && !window.Selected && description.Text.StartsWith("Pantalla completa · Con audio"),
@@ -47,12 +49,18 @@ namespace Emite {
             try {
                 Render();
                 check(!home.Visible && live.Visible && start.Text=="Stop sharing","Session controls");
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.E));
+                check(!eco && !ecoLive.Selected,"Change Eco without restarting");
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.A));
+                check(muted && mute.Selected && mute.Text=="Unmute stream","Live mute shortcut");
                 freeze.PerformClick();
                 check(paused && !zoom.Enabled && freeze.Text=="Resume","Freeze disables zoom");
                 privacy.PerformClick();
                 check(hidden && !paused && !freeze.Enabled,"Privacy replaces frozen image");
                 privacy.PerformClick();
-                check(!hidden && zoom.Enabled && freeze.Enabled,"Resume presentation");
+                check(!hidden && zoom.Enabled && freeze.Enabled && muted,"Resume presentation without changing mute");
+                mute.PerformClick();
+                check(!muted && !mute.Selected,"Unmute from session controls");
                 string invitation=session.Url;
                 source=Emite.Capture.ForTestWindow(Handle);
                 var previousSource=source;
@@ -92,6 +100,12 @@ namespace Emite {
                       "Capture deadline replaces stale frame with privacy card");
                 start.PerformClick();
                 check(session==null && home.Visible && !live.Visible && !large,"Stop returns to setup");
+                sound=false;
+                session=new Session(IPAddress.Loopback);
+                Render();
+                TickFrame();
+                check(standby && pending==null && !freeze.Enabled && !mute.Visible,
+                      "Silent link skips capture until a viewer requests frames");
             } finally {Stop();Hide();}
         }
     }
@@ -110,6 +124,16 @@ namespace Emite {
 
         public static int Run() {
             try {
+                var pace=new CapturePace();
+                int normal=0,eco=0,slides=0;
+                for(int i=0;i<100;i++) if(pace.Due()) {normal++;pace.Recorded(true,false);}
+                pace.Reset();
+                for(int i=0;i<100;i++) if(pace.Due()) {eco++;pace.Recorded(true,true);}
+                pace.Reset();
+                for(int i=0;i<100;i++) if(pace.Due()) {slides++;pace.Recorded(i==0,false);}
+                Check(normal==100 && eco==50 && slides==37,"Pacing for motion, Eco and static slides");
+                pace.Recorded(true,false);
+                Check(pace.Due(),"Full speed after a slide changes");
                 using(var window=new MainWindow()) {
                     window.CheckInterface(Check);
                 }
@@ -150,10 +174,26 @@ namespace Emite {
                         using(var r=(HttpWebResponse)e.Response) denied=r!=null && r.StatusCode==HttpStatusCode.NotFound;
                     }
                     Check(denied,"Invalid invitation rejected");
+                    Check(!session.HasViewer,"Loading the page alone does not start capture");
+                    Check(session.Show(regular) && !session.Show((byte[])regular.Clone()),"Skip exact duplicate frames");
+                    session.Mute(true);
+                    session.Freeze(true);
+                    session.Freeze(false);
                     session.Show(regular);
+                    Check(session.IsSilent,"Mute survives freeze and resume");
+                    session.Mute(false);
+                    Check(!session.IsSilent,"Live audio can resume on a static slide");
                     string frame=url+"frame?t=1";
-                    Check(Convert.ToBase64String(Get(frame))==Convert.ToBase64String(regular),"JPEG delivery");
-                    session.Show(null);
+                    using(var viewer=new WebClient {Proxy=null}) {
+                        Check(viewer.DownloadData(frame).SequenceEqual(regular) && session.HasViewer,"JPEG delivery starts demand");
+                        string id=viewer.ResponseHeaders["X-Emite-Frame"];
+                        viewer.Headers["X-Emite-Frame"]=id;
+                        Check(id!=null && viewer.DownloadData(frame).Length==0,"No repeat payload for an unchanged slide");
+                        session.Show(null);
+                        viewer.Headers["X-Emite-Frame"]=id;
+                        Check(viewer.DownloadData(frame).Length>0 && viewer.ResponseHeaders["X-Emite-Frame"]!=id &&
+                              session.IsSilent,"Privacy always invalidates the last frame");
+                    }
                     using(var image=new Bitmap(new MemoryStream(Get(frame))))
                         Check(image.Width==800 && image.GetPixel(0,0).R<50,"Privacy card");
                     using(var display=new Projection(new Rectangle(-16000,-16000,640,360))) {

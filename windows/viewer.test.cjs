@@ -4,6 +4,45 @@ const vm = require('node:vm');
 const html = require('node:fs').readFileSync(__dirname + '/viewer.html', 'utf8');
 const code = html.split('<script>')[1].split('</script>')[0];
 
+test('silent viewer skips duplicate frames and requests a fresh image when visible again', async () => {
+  const source = require('node:fs').readFileSync(__dirname + '/frames.html', 'utf8');
+  const timers = new Map(), events = {}, requests = [], revoked = [];
+  const img = {removeAttribute(name) { delete this[name]; }};
+  const elements = {img, section:{}, p:{}, button:{}};
+  const document = {
+    hidden:false, documentElement:{}, querySelector: key => elements[key],
+    addEventListener(name, fn) { events[name] = fn; }
+  };
+  vm.runInNewContext(source.split('<script>')[1].split('</script>')[0], {
+    document, navigator:{language:'es'}, window:{addEventListener() {}}, AbortController,
+    Image: class { async decode() {} },
+    URL:{createObjectURL: () => 'blob:' + requests.length, revokeObjectURL: id => revoked.push(id)},
+    async fetch(url, options) {
+      requests.push(options.headers['X-Emite-Frame']);
+      return {ok:true, status:requests.length === 2 ? 204 : 200,
+              headers:{get: () => '7'}, async blob() { return {}; }};
+    },
+    setTimeout(fn, delay) { timers.set(fn, delay); return fn; },
+    clearTimeout(fn) { timers.delete(fn); }
+  });
+  await new Promise(setImmediate);
+  assert.equal(img.src, 'blob:1');
+  const [poll] = timers.keys();
+  timers.delete(poll);
+  await poll();
+  assert.equal(img.src, 'blob:1');
+  document.hidden = true;
+  events.visibilitychange();
+  assert.ok(img.hidden);
+  assert.equal(timers.size, 0);
+  assert.deepEqual(revoked, ['blob:1']);
+  document.hidden = false;
+  events.visibilitychange();
+  await new Promise(setImmediate);
+  assert.deepEqual(requests, [undefined, '7', undefined]);
+  assert.equal(img.src, 'blob:3');
+});
+
 function viewer(mode, language = 'en', blocked = false) {
   const timers = new Map(), players = [];
   class Hls {

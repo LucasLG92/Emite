@@ -11,14 +11,17 @@ test_repeated (void)
   g_assert_true (g_file_set_contents (path, body, -1, NULL));
   NdPlaylistCache cache = { 0 };
   guint64 next = 0;
-  g_autofree char *first = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (first, ==, body);
+  g_autoptr(GBytes) first = nd_playlist_cache_read (&cache, path, 0, 0, &next);
+  g_assert_cmpstr (g_bytes_get_data (first, NULL), ==, body);
   g_assert_cmpuint (next, ==, 4);
   next = 10;
-  g_autofree char *second = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (second, ==, body);
+  g_autoptr(GBytes) second = nd_playlist_cache_read (&cache, path, 0, 0, &next);
+  g_assert_cmpstr (g_bytes_get_data (second, NULL), ==, body);
+  g_assert_true (first == second);
+  g_assert_cmpuint (g_bytes_get_size (first), ==, strlen (body));
   g_assert_cmpuint (next, ==, 10);
   nd_playlist_cache_clear (&cache);
+  g_assert_cmpmem (g_bytes_get_data (first, NULL), g_bytes_get_size (first), body, strlen (body));
   g_assert_cmpint (g_unlink (path), ==, 0);
   g_assert_cmpint (g_rmdir (dir), ==, 0);
 }
@@ -33,8 +36,8 @@ test_invalidation (void)
   NdPlaylistCache cache = { 0 };
   guint64 next = 0;
   g_assert_true (g_file_set_contents (path, a, -1, NULL));
-  g_autofree char *value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (value, ==, a);
+  g_autoptr(GBytes) value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, a);
 
   /* Replace with a different inode but the same size and mtime. */
   GStatBuf old;
@@ -44,9 +47,9 @@ test_invalidation (void)
   struct timespec times[2] = { old.st_atim, old.st_mtim };
   g_assert_cmpint (utimensat (AT_FDCWD, replacement, times, 0), ==, 0);
   g_assert_cmpint (g_rename (replacement, path), ==, 0);
-  g_clear_pointer (&value, g_free);
+  g_clear_pointer (&value, g_bytes_unref);
   value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (value, ==, b);
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, b);
   g_assert_cmpuint (next, ==, 4);
 
   /* In-place, same length, mtime differs only in its nanoseconds. */
@@ -60,22 +63,22 @@ test_invalidation (void)
   times[1] = current.st_mtim;
   times[1].tv_nsec = (times[1].tv_nsec + 1) % 1000000000;
   g_assert_cmpint (utimensat (AT_FDCWD, path, times, 0), ==, 0);
-  g_clear_pointer (&value, g_free);
+  g_clear_pointer (&value, g_bytes_unref);
   value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (value, ==, a);
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, a);
   g_assert_cmpuint (next, ==, 4); /* Never regresses. */
 
   g_assert_true (g_file_set_contents (path, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:bad\n#EXTINF:2,\na.ts\n", -1, NULL));
   g_assert_null (nd_playlist_cache_read (&cache, path, 0, 0, &next));
   g_assert_null (cache.playlist);
   g_assert_true (g_file_set_contents (path, "#EXTM3U\n", -1, NULL));
-  g_clear_pointer (&value, g_free);
+  g_clear_pointer (&value, g_bytes_unref);
   g_assert_null (nd_playlist_cache_read (&cache, path, 0, 0, &next));
   g_assert_cmpint (g_unlink (path), ==, 0);
   g_assert_null (nd_playlist_cache_read (&cache, path, 0, 0, &next));
   g_assert_true (g_file_set_contents (path, b, -1, NULL));
   value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (value, ==, b);
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, b);
   g_assert_cmpint (g_unlink (path), ==, 0);
   g_assert_null (nd_playlist_cache_read (&cache, path, 0, 0, &next));
   nd_playlist_cache_clear (&cache);
@@ -91,26 +94,26 @@ test_generation_and_base (void)
   NdPlaylistCache cache = { 0 };
   guint64 next = 0;
   g_assert_true (g_file_set_contents (path, body, -1, NULL));
-  g_autofree char *value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (value, ==, body);
-  g_clear_pointer (&value, g_free);
+  g_autoptr(GBytes) value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, body);
+  g_clear_pointer (&value, g_bytes_unref);
   value = nd_playlist_cache_read (&cache, path, 2, 10, &next);
-  g_assert_cmpstr (value, ==, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:10\n"
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:10\n"
                    "#EXT-X-DISCONTINUITY-SEQUENCE:1\n#EXT-X-DISCONTINUITY\n#EXTINF:2,\na.ts\n");
   g_assert_cmpuint (next, ==, 11);
-  g_clear_pointer (&value, g_free);
+  g_clear_pointer (&value, g_bytes_unref);
   value = nd_playlist_cache_read (&cache, path, 2, 20, &next);
-  g_assert_cmpstr (value, ==, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:20\n"
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:20\n"
                    "#EXT-X-DISCONTINUITY-SEQUENCE:1\n#EXT-X-DISCONTINUITY\n#EXTINF:2,\na.ts\n");
   g_assert_cmpuint (next, ==, 21);
   g_assert_true (g_file_set_contents (path, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:5\n#EXTINF:2,\na.ts\n", -1, NULL));
-  g_clear_pointer (&value, g_free);
+  g_clear_pointer (&value, g_bytes_unref);
   value = nd_playlist_cache_read (&cache, path, 2, 20, &next);
-  g_assert_cmpstr (value, ==, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:25\n"
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:25\n"
                    "#EXT-X-DISCONTINUITY-SEQUENCE:2\n#EXTINF:2,\na.ts\n");
   g_assert_cmpuint (next, ==, 26);
   g_assert_true (g_file_set_contents (path, "#EXTM3U\n#EXTINF:2,\na.ts\n", -1, NULL));
-  g_clear_pointer (&value, g_free);
+  g_clear_pointer (&value, g_bytes_unref);
   g_assert_null (nd_playlist_cache_read (&cache, path, 2, 20, &next));
   g_assert_cmpuint (next, ==, 26);
   nd_playlist_cache_clear (&cache);
@@ -133,8 +136,8 @@ test_read_permission (void)
   NdPlaylistCache cache = { 0 };
   guint64 next = 0;
   g_assert_true (g_file_set_contents (path, body, -1, NULL));
-  g_autofree char *value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
-  g_assert_cmpstr (value, ==, body);
+  g_autoptr(GBytes) value = nd_playlist_cache_read (&cache, path, 0, 0, &next);
+  g_assert_cmpstr (g_bytes_get_data (value, NULL), ==, body);
   g_assert_cmpint (g_chmod (path, 0), ==, 0);
   g_assert_null (nd_playlist_cache_read (&cache, path, 0, 0, &next));
   g_assert_cmpint (g_chmod (path, 0600), ==, 0);

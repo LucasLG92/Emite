@@ -14,6 +14,7 @@ namespace Emite {
         readonly Process child;
         readonly string dir;
         readonly Thread writer;
+        readonly AutoResetEvent updated=new AutoResetEvent(false);
         volatile bool ended;
         volatile Tuple<byte[],bool> latest;
 
@@ -62,7 +63,7 @@ namespace Emite {
                                 pipe.Flush();
                                 sent=image; lastMute=silent;
                             }
-                            Thread.Sleep(20);
+                            updated.WaitOne(1000);
                         }
                     }
                 } catch(IOException) {}
@@ -77,33 +78,34 @@ namespace Emite {
             }
         }
         public void Update(byte[] image,bool muted) {
-
+            var old=latest;
+            if(old.Item1==image && old.Item2==muted) return;
             latest=Tuple.Create(image,muted);
+            updated.Set();
         }
-        public byte[] Read(string file) {
-            if(file=="hls.min.js") return File.ReadAllBytes(Path.Combine(Root,file));
-            if(file!="video.m3u8" && !System.Text.RegularExpressions.Regex.IsMatch(file,@"\Apart[0-9]{1,10}\.ts\z"))
+        // The HLS worker publishes segments and playlists by atomic rename. Keep the
+        // opened version alive for this request, without copying it into the managed heap.
+        public FileStream Open(string file) {
+            bool library=file=="hls.min.js";
+            if(!library && file!="video.m3u8" && !System.Text.RegularExpressions.Regex.IsMatch(file,@"\Apart[0-9]{1,10}\.ts\z"))
                 return null;
             try {
-                using(var fs=new FileStream(Path.Combine(dir,file), FileMode.Open, FileAccess.Read,
-                          FileShare.ReadWrite | FileShare.Delete))
-                using(var bytes=new MemoryStream()) {
-                    fs.CopyTo(bytes);
-                    return bytes.ToArray();
-                }
+                return new FileStream(Path.Combine(library?Root:dir,file), FileMode.Open, FileAccess.Read,
+                                      FileShare.ReadWrite | FileShare.Delete);
             } catch(IOException) {return null;}
         }
 
         public void Dispose() {
             if(ended) return;
             ended=true;
+            updated.Set();
             // Keep the UI responsive while the receiver acknowledges Stop.
             new Thread(delegate() {
                 if(!child.WaitForExit(7000)) {
                     try {child.Kill();} catch(InvalidOperationException) {}
                     child.WaitForExit(2000);
                 }
-                writer.Join(1000);
+                if(writer.Join(1000)) updated.Dispose();
                 child.Dispose();
                 for(int n=0;n<10;n++) {
                     try { Directory.Delete(dir,true);return; }

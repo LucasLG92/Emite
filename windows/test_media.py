@@ -33,6 +33,42 @@ def peak(path):
 
 
 class MediaTests(unittest.TestCase):
+    def test_padding_reuse_and_source_changes(self):
+        def jpeg(w, h, shade):
+            codec = av.CodecContext.create("mjpeg", "w")
+            codec.width, codec.height, codec.pix_fmt = w, h, "yuvj420p"
+            frame = av.VideoFrame(w, h, "yuvj420p")
+            for i, plane in enumerate(frame.planes):
+                plane.update(bytes([128 if i else shade]) * plane.buffer_size)
+            return bytes(codec.encode(frame)[0])
+
+        with tempfile.TemporaryDirectory() as folder:
+            original = os.getcwd()
+            os.chdir(folder)
+            try:
+                encoder = media.Encoder(None)
+                encoder.push(jpeg(320, 240, 40), True)
+                first = encoder.padding
+                self.assertIsNotNone(first)
+                encoder.push(jpeg(320, 240, 180), True)
+                self.assertIs(encoder.padding, first)
+                encoder.push(jpeg(240, 320, 90), True)
+                self.assertIsNot(encoder.padding, first)
+                encoder.push(jpeg(640, 360, 120), True)
+                self.assertIsNone(encoder.padding)
+                encoder.close()
+                with av.open("part0.ts") as data:
+                    frames = list(data.decode(video=0))
+                    self.assertEqual(len(frames), 4)
+                    def luma(frame, x):
+                        plane = frame.planes[0]
+                        return memoryview(plane)[360 * plane.line_size + x]
+                    self.assertGreater(luma(frames[1], 640) - luma(frames[0], 640), 80)
+                    self.assertLess(luma(frames[2], 100), 30)
+                    self.assertGreater(luma(frames[3], 100), 80)
+            finally:
+                os.chdir(original)
+
     def test_video_audio_and_pause(self):
         self.check_audio(2)
 
