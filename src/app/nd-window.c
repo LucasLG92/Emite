@@ -196,7 +196,7 @@ struct _NdWindow
   GtkListBoxRow *destination;
   GtkListBoxRow *invite_destination;
   GtkLabel *destination_label;
-  GtkLabel *source_summary, *source_hint, *session_audio;
+  GtkLabel *source_summary, *session_audio;
   AdwButtonContent *begin_content;
   GtkToggleButton *window_source;
   GtkWidget *source_workspace;
@@ -205,6 +205,7 @@ struct _NdWindow
   GtkWidget *empty;
   GtkWidget *network_help;
   GtkWidget *settings_button;
+  GtkToggleButton *light_choice, *dark_choice;
   AdwPreferencesDialog *settings;
   GtkSwitch *audio;
   GtkWidget *browser_option;
@@ -858,6 +859,7 @@ mini_closed (GtkWindow *window, NdWindow *self)
   return TRUE;
 }
 
+static void style_surface (GtkWidget *widget, AdwStyleManager *manager);
 static void mini_clicked (GtkButton *button, NdWindow *self);
 
 static gboolean
@@ -916,8 +918,7 @@ mini_clicked (GtkButton *button, NdWindow *self)
   g_signal_connect_object (self->mini, "close-request", G_CALLBACK (mini_closed), self, 0);
   install_classroom_keys (GTK_WIDGET (self->mini), self);
   gtk_widget_add_css_class (GTK_WIDGET (self->mini), "emite-window");
-  if (gtk_widget_has_css_class (GTK_WIDGET (self), "emite-obsidian"))
-    gtk_widget_add_css_class (GTK_WIDGET (self->mini), "emite-obsidian");
+  style_surface (GTK_WIDGET (self->mini), adw_style_manager_get_for_display (gtk_widget_get_display (GTK_WIDGET (self))));
   GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_add_css_class (bar, "emite-footer-content");
   self->mini_status = GTK_LABEL (left_label ("", "emite-target"));
@@ -3758,25 +3759,23 @@ make_source_option (const char *title, const char *description, const char *icon
   gtk_accessible_update_property (GTK_ACCESSIBLE (option),
                                   GTK_ACCESSIBLE_PROPERTY_LABEL, title,
                                   GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, description, -1);
-  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
   GtkWidget *symbol = gtk_image_new_from_icon_name (icon);
-  gtk_image_set_pixel_size (GTK_IMAGE (symbol), 30);
-  gtk_widget_set_hexpand (symbol, TRUE);
-  gtk_widget_set_halign (symbol, GTK_ALIGN_START);
+  gtk_image_set_pixel_size (GTK_IMAGE (symbol), 22);
   gtk_widget_add_css_class (symbol, "emite-source-icon");
   gtk_box_append (GTK_BOX (row), symbol);
 
-  GtkWidget *check = gtk_label_new ("✓");
-  gtk_widget_add_css_class (check, "emite-source-check");
-  gtk_widget_set_valign (check, GTK_ALIGN_START);
-  gtk_box_append (GTK_BOX (row), check);
-  gtk_box_append (GTK_BOX (card), row);
-  GtkWidget *labels = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
+  GtkWidget *labels = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  gtk_widget_set_hexpand (labels, TRUE);
+  gtk_widget_set_valign (labels, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (labels), left_label (title, "emite-target"));
   gtk_box_append (GTK_BOX (labels), left_label (description, "emite-muted"));
-  gtk_box_append (GTK_BOX (card), labels);
-  gtk_button_set_child (GTK_BUTTON (option), card);
+  gtk_box_append (GTK_BOX (row), labels);
+
+  GtkWidget *check = gtk_label_new ("✓");
+  gtk_widget_add_css_class (check, "emite-source-check");
+  gtk_box_append (GTK_BOX (row), check);
+  gtk_button_set_child (GTK_BUTTON (option), row);
   return option;
 }
 
@@ -3815,18 +3814,7 @@ update_source_summary (GObject *object, GParamSpec *spec, NdWindow *self)
   gboolean invite = self->destination != self->invite_destination && gtk_switch_get_active (self->browser_switch);
   g_autofree char *summary = g_strdup_printf ("%s · %s%s", source, audio, invite ? " · Acceso por QR" : "");
   gtk_label_set_text (self->source_summary, summary);
-  gboolean full = gtk_toggle_button_get_active (self->screen_source);
-  gboolean sound = gtk_switch_get_active (self->audio);
   update_begin_label (NULL, self);
-  gtk_label_set_text (self->source_hint, full && sound ?
-    "Se compartirán las notificaciones y el sonido de todas las aplicaciones." :
-    full ? "Se verán las notificaciones. Activa No molestar si lo necesitas." :
-    sound ? "También se oirán las aplicaciones que no estés mostrando." :
-    "Elige la ventana en el siguiente paso. Las demás quedarán fuera.");
-  if (full || sound)
-    gtk_widget_add_css_class (GTK_WIDGET (self->source_hint), "caution");
-  else
-    gtk_widget_remove_css_class (GTK_WIDGET (self->source_hint), "caution");
 }
 
 static void
@@ -3845,20 +3833,19 @@ live_invitation_changed (GtkSwitch *toggle, GParamSpec *spec, NdWindow *self)
 }
 
 static GtkWidget *
-make_source_workspace (NdWindow *self, AdwBreakpoint *compact)
+make_source_workspace (NdWindow *self)
 {
   GtkWidget *workspace = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
   gtk_widget_add_css_class (workspace, "emite-workspace");
   gtk_widget_set_hexpand (workspace, TRUE);
   gtk_box_append (GTK_BOX (workspace), step_heading ("2", "Qué compartir"));
 
-  GtkWidget *source_kind = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+  GtkWidget *source_kind = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
   gtk_box_set_homogeneous (GTK_BOX (source_kind), TRUE);
-  adw_breakpoint_add_setters (compact, G_OBJECT (source_kind), "orientation", GTK_ORIENTATION_VERTICAL, NULL);
   gtk_widget_add_css_class (source_kind, "emite-source-kind");
-  GtkToggleButton *window = make_source_option ("Una ventana", "Solo la ventana elegida",
+  GtkToggleButton *window = make_source_option ("Una ventana", "Las demás ventanas quedan fuera",
                                                 "window-new-symbolic");
-  self->screen_source = make_source_option ("Pantalla completa", "Todo lo que ves en el monitor",
+  self->screen_source = make_source_option ("Pantalla completa", "Incluye las notificaciones",
                                             "video-display-symbolic");
   self->window_source = window;
   gtk_toggle_button_set_group (self->screen_source, window);
@@ -3866,11 +3853,9 @@ make_source_workspace (NdWindow *self, AdwBreakpoint *compact)
   gtk_box_append (GTK_BOX (source_kind), GTK_WIDGET (window));
   gtk_box_append (GTK_BOX (source_kind), GTK_WIDGET (self->screen_source));
   gtk_box_append (GTK_BOX (workspace), source_kind);
-  self->source_hint = GTK_LABEL (left_label ("", "emite-hint"));
-  gtk_box_append (GTK_BOX (workspace), GTK_WIDGET (self->source_hint));
 
   gtk_box_append (GTK_BOX (workspace), sharing_option (&self->audio, "Audio del sistema",
-                  "Incluye el sonido de todas las aplicaciones", "audio-volume-high-symbolic"));
+                  "Se oirán todas las aplicaciones", "audio-volume-high-symbolic"));
 
   self->browser_option = student_option (&self->browser_switch);
   gtk_box_append (GTK_BOX (workspace), self->browser_option);
@@ -3924,7 +3909,7 @@ make_discovery_page (NdWindow *self, AdwBreakpoint *compact)
   GtkWidget *columns = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   GtkWidget *sidebar = make_destination_sidebar (self);
   gtk_box_append (GTK_BOX (columns), sidebar);
-  self->source_workspace = make_source_workspace (self, compact);
+  self->source_workspace = make_source_workspace (self);
   gtk_box_append (GTK_BOX (columns), self->source_workspace);
   stack_columns_when_narrow (compact, columns, sidebar);
   gtk_box_append (GTK_BOX (content), columns);
@@ -4421,6 +4406,52 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   return page;
 }
 
+static void
+style_surface (GtkWidget *widget, AdwStyleManager *manager)
+{
+  gboolean contrast = adw_style_manager_get_high_contrast (manager);
+  gtk_widget_remove_css_class (widget, "emite-obsidian");
+  gtk_widget_remove_css_class (widget, "emite-paper");
+  gtk_widget_remove_css_class (widget, "emite-high-contrast");
+  gtk_widget_add_css_class (widget, contrast ? "emite-high-contrast" :
+                            adw_style_manager_get_dark (manager) ? "emite-obsidian" : "emite-paper");
+}
+
+static void
+appearance_changed (AdwStyleManager *manager, GParamSpec *pspec, NdWindow *self)
+{
+  style_surface (GTK_WIDGET (self), manager);
+  if (self->mini)
+    style_surface (GTK_WIDGET (self->mini), manager);
+  if (self->dark_choice)
+    gtk_toggle_button_set_active (adw_style_manager_get_dark (manager) ?
+                                  self->dark_choice : self->light_choice, TRUE);
+}
+
+static void
+choose_appearance (GtkButton *button, NdWindow *self)
+{
+  gboolean dark = button == GTK_BUTTON (self->dark_choice);
+  AdwStyleManager *manager = adw_style_manager_get_for_display (gtk_widget_get_display (GTK_WIDGET (self)));
+  adw_style_manager_set_color_scheme (manager, dark ? ADW_COLOR_SCHEME_FORCE_DARK : ADW_COLOR_SCHEME_FORCE_LIGHT);
+  g_key_file_set_boolean (self->options, "appearance", "dark", dark);
+  save_options (self);
+  if (self->test_mode)
+    g_print ("Appearance: %s\n", adw_style_manager_get_dark (manager) ? "dark" : "light");
+}
+
+static GtkToggleButton *
+appearance_button (GtkWidget *box, const char *icon, const char *label, NdWindow *self)
+{
+  GtkWidget *button = gtk_toggle_button_new ();
+  gtk_button_set_icon_name (GTK_BUTTON (button), icon);
+  gtk_widget_set_tooltip_text (button, label);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, label, -1);
+  gtk_box_append (GTK_BOX (box), button);
+  g_signal_connect_object (button, "clicked", G_CALLBACK (choose_appearance), self, 0);
+  return GTK_TOGGLE_BUTTON (button);
+}
+
 static GtkWidget *
 make_header (NdWindow *self)
 {
@@ -4435,6 +4466,13 @@ make_header (NdWindow *self)
   gtk_box_append (GTK_BOX (brand), logo);
   gtk_box_append (GTK_BOX (brand), left_label ("Emite", "emite-wordmark"));
   adw_header_bar_pack_start (header, brand);
+  GtkWidget *themes = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_widget_add_css_class (themes, "emite-themes");
+  gtk_widget_set_valign (themes, GTK_ALIGN_CENTER);
+  self->light_choice = appearance_button (themes, "weather-clear-symbolic", "Obsidian claro", self);
+  self->dark_choice = appearance_button (themes, "weather-clear-night-symbolic", "Obsidian oscuro", self);
+  gtk_toggle_button_set_group (self->dark_choice, self->light_choice);
+  adw_header_bar_pack_start (header, themes);
 
   self->settings_button = gtk_button_new ();
   AdwButtonContent *content = ADW_BUTTON_CONTENT (adw_button_content_new ());
@@ -4458,20 +4496,6 @@ static void
 compact_layout_unapplied (AdwBreakpoint *breakpoint, NdWindow *self)
 {
   gtk_widget_remove_css_class (GTK_WIDGET (self), "emite-compact");
-}
-
-static void
-appearance_changed (AdwStyleManager *manager, GParamSpec *pspec, NdWindow *self)
-{
-  if (adw_style_manager_get_dark (manager) && !adw_style_manager_get_high_contrast (manager))
-    gtk_widget_add_css_class (GTK_WIDGET (self), "emite-obsidian");
-  else
-    gtk_widget_remove_css_class (GTK_WIDGET (self), "emite-obsidian");
-
-  if (adw_style_manager_get_high_contrast (manager))
-    gtk_widget_add_css_class (GTK_WIDGET (self), "emite-high-contrast");
-  else
-    gtk_widget_remove_css_class (GTK_WIDGET (self), "emite-high-contrast");
 }
 
 static void
@@ -4528,10 +4552,14 @@ gnome_nd_window_init (NdWindow *self)
                            G_CALLBACK (appearance_changed), self, 0);
   g_signal_connect_object (style_manager, "notify::high-contrast",
                            G_CALLBACK (appearance_changed), self, 0);
-  appearance_changed (style_manager, NULL, self);
+  if (g_key_file_has_key (self->options, "appearance", "dark", NULL))
+    adw_style_manager_set_color_scheme (style_manager,
+      g_key_file_get_boolean (self->options, "appearance", "dark", NULL) ?
+      ADW_COLOR_SCHEME_FORCE_DARK : ADW_COLOR_SCHEME_FORCE_LIGHT);
 
   AdwToolbarView *layout = ADW_TOOLBAR_VIEW (adw_toolbar_view_new ());
   adw_toolbar_view_add_top_bar (layout, make_header (self));
+  appearance_changed (style_manager, NULL, self);
   self->toasts = ADW_TOAST_OVERLAY (adw_toast_overlay_new ());
   adw_toast_overlay_set_child (self->toasts, GTK_WIDGET (layout));
   adw_application_window_set_content (ADW_APPLICATION_WINDOW (self), GTK_WIDGET (self->toasts));

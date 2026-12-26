@@ -14,6 +14,12 @@ snapshot() {
 }
 xdotool windowsize "$window" 920 630
 snapshot setup
+xdotool mousemove --window "$window" 128 28 click 1
+snapshot light
+grep -q 'Appearance: light' desktop-check/ui.log
+xdotool mousemove --window "$window" 163 28 click 1
+snapshot dark
+grep -q 'Appearance: dark' desktop-check/ui.log
 xdotool windowsize "$window" 460 700
 snapshot compact
 xdotool mousemove --window "$window" 235 648 click 1
@@ -22,7 +28,7 @@ grep -q 'Reviewed source before capture' desktop-check/ui.log
 if grep -q 'Confirmed source for capture' desktop-check/ui.log; then exit 1; fi
 xdotool windowsize "$window" 920 630
 sleep 1
-xdotool mousemove --window "$window" 730 210 click 1
+xdotool mousemove --window "$window" 730 235 click 1
 snapshot screen
 xdotool mousemove --window "$window" 760 590 click 1
 sleep 1
