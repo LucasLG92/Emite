@@ -624,8 +624,9 @@ refresh_controls (NdWindow *self)
     gtk_widget_add_css_class (self->session_panel, "protected");
   else
     gtk_widget_remove_css_class (self->session_panel, "protected");
-  gtk_label_set_text (self->session_audio, !active ? "—" : self->paused ? "Silenciado" :
-                      gtk_switch_get_active (self->audio) ? "Solicitado" : "Desactivado");
+  gboolean audio = gtk_switch_get_active (self->audio);
+  gtk_label_set_text (self->session_audio, !active ? "—" : !audio ? "Desactivado" :
+                      self->paused ? "Silenciado" : "Solicitado");
   if (self->paused)
     gtk_widget_add_css_class (self->pause_button, "suggested-action");
   else
@@ -645,8 +646,8 @@ refresh_controls (NdWindow *self)
   g_autofree char *zoom_title = self->zoom_region ?
     g_strdup_printf ("Zoom 2× · %s", region_names[self->zoom_region]) : NULL;
   if (active)
-    gtk_label_set_text (self->session_heading, self->frozen ? "Imagen fija · audio silenciado" :
-                        self->paused ? "En pausa · imagen y audio ocultos" :
+    gtk_label_set_text (self->session_heading, self->frozen ? "Imagen congelada" :
+                        self->paused ? "Privacidad activada" :
                         self->zoom_region && !self->projecting_card ? zoom_title : self->normal_heading);
   if (self->mini)
     {
@@ -681,6 +682,8 @@ privacy_clicked (GtkButton *button, NdWindow *self)
         }
       self->paused = TRUE;
       self->frozen = FALSE;
+      if (self->test_mode)
+        g_print ("Privacy activated\n");
       hide_projection_card (self);
       adw_toast_overlay_add_toast (self->toasts, adw_toast_new (
         "Comprueba la pausa en la pantalla: puede quedar vídeo en el búfer."));
@@ -3180,7 +3183,8 @@ begin_clicked (GtkButton *button, NdWindow *self)
       return;
     }
   if (self->test_mode)
-    g_print ("Confirmed source for capture\n");
+    g_print ("Confirmed source for capture: %s\n",
+             gtk_toggle_button_get_active (self->screen_source) ? "screen" : "window");
   self->retried = FALSE;
   begin_capture (self, FALSE, FALSE);
 }

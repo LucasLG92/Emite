@@ -27,9 +27,12 @@ snapshot screen
 xdotool mousemove --window "$window" 760 590 click 1
 sleep 1
 snapshot live
-grep -q 'Confirmed source for capture' desktop-check/ui.log
+grep -q 'Confirmed source for capture: screen' desktop-check/ui.log
 xdotool windowfocus "$window" key ctrl+shift+p
 snapshot privacy
+grep -q 'Privacy activated' desktop-check/ui.log
+xdotool windowsize "$window" 460 700
+snapshot narrow-privacy
 if grep -E 'CRITICAL|Theme parser error|assertion .*failed' desktop-check/ui.log; then
   exit 1
 fi

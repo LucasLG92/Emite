@@ -7,6 +7,10 @@
   color: var(--window-fg-color);
 }
 
+/* Keep notifications above the always available session controls. */
+.emite-window toast { margin-bottom: 76px; }
+.emite-window.emite-compact toast { margin-bottom: 124px; }
+
 .emite-header {
   min-height: 49px;
   background: var(--headerbar-bg-color);
