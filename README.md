@@ -6,24 +6,24 @@
 
 Show one window on the classroom display and keep your notes on your laptop. Emite works with **Miracast, Google Cast and AirPlay** receivers. No projector? Students can scan a **QR code** and follow along in a browser on the same network.
 
-## Stable downloads · [v0.9.20](https://github.com/LucasLG92/Emite/releases/tag/v0.9.20)
+## Stable downloads · [v0.10.0](https://github.com/LucasLG92/Emite/releases/tag/v0.10.0)
 
 | [Arch Linux and CachyOS](#installation) | [Windows 10 and 11 x64](windows/README.md#english) |
 |:---:|:---:|
-| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip) |
+| [**Download · .pkg.tar.zst**](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/emite-0.10.0-1-x86_64.pkg.tar.zst) | [**Installer · EXE**](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-Windows-x64.zip) |
 
 [Linux guide](docs/guide.md) · [Windows guide](windows/README.md#english) · [Compatibility](#compatibility)
 
 <details>
 <summary>Verify downloads and get the source code</summary>
 
-[SHA-256 · Arch](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) · [SHA-256 · ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/SHA256SUMS) · [SHA-256 · EXE](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe.sha256) · [Arch source](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz)
+[SHA-256 for all downloads](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/SHA256SUMS) · [Source code](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-source.tar.gz)
 
 </details>
 
-## Obsidian · Preview from `main`
+## Obsidian · Light and dark themes
 
-Use the sun and moon to switch themes without interrupting a session. Emite remembers your choice. These screenshots show the development build with simulated receivers. **Stable v0.9.20 does not include this redesign.**
+Use the sun and moon to switch themes without interrupting a session. Emite remembers your choice. The screenshots show Emite 0.10.0 with simulated receivers.
 
 | Windows · Dark | Arch Linux · Light |
 |:---:|:---:|
@@ -35,9 +35,9 @@ Use the sun and moon to switch themes without interrupting a session. Emite reme
 - **Watch in a browser.** **Take a break** stops downloads on your device. **Rejoin live** returns to the session. If the video falls behind, **Go live** reconnects to the latest feed.
 
 <details>
-<summary>Try the development build and check resource usage</summary>
+<summary>Resource usage and development builds</summary>
 
-Open the latest successful [Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml?query=branch%3Amain) or [Arch Linux](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml?query=branch%3Amain) run. Under **Artifacts**, look for `Emite-Windows-x64` or `Emite-Arch-x86_64`. To compile from source, see [Build](#build).
+To test changes after this release, open the latest successful [Windows](https://github.com/LucasLG92/Emite/actions/workflows/windows.yml?query=branch%3Amain) or [Arch Linux](https://github.com/LucasLG92/Emite/actions/workflows/arch.yml?query=branch%3Amain) run. Under **Artifacts**, look for `Emite-Windows-x64` or `Emite-Arch-x86_64`. To compile from source, see [Build](#build).
 
 Windows shows CPU and RAM below the QR code. On Arch Linux, diagnostics indicate when the link encoder is asleep. Muted video in a hidden browser tab sleeps after 15 seconds and resumes when you return. A manual pause waits for you to rejoin.
 
@@ -45,9 +45,9 @@ Windows shows CPU and RAM below the QR code. On Arch Linux, diagnostics indicate
 
 ## Start sharing on Windows
 
-1. Run the installer and open **Emite** from Start. For the portable edition, extract the full ZIP and run `Emite.exe`.
+1. Close Emite if it is running. Run the installer and open **Emite** from Start. For the portable edition, extract the full ZIP and run `Emite.exe`.
 2. Select **Share by link** or a receiver, then **One window** or **Full screen**. Optional system audio includes notifications.
-3. Click **Start sharing** in the stable release or **Choose window** / **Choose screen** on `main`. Select the source and confirm. Show the QR code or use **Copy link**.
+3. Click **Choose window** or **Choose screen**. Select the source and confirm. Show the QR code or use **Copy link**.
 
 ## Start a lesson on Linux
 
@@ -100,16 +100,16 @@ Emite uses GTK 4, Libadwaita, PipeWire and GStreamer. Rust code controls frame p
 
 You need PipeWire and a desktop portal. Use `xdg-desktop-portal-kde` on Plasma or `xdg-desktop-portal-gnome` on GNOME.
 
-Save the [Emite 0.9.20 package](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-x86_64.pkg.tar.zst) and [emite-0.9.20-2-SHA256SUMS](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-SHA256SUMS?download=1) in the same folder. Open a terminal there and run
+Save the [Emite 0.10.0 package](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/emite-0.10.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/SHA256SUMS) in the same folder. Open a terminal there and run
 
 ```bash
-grep -F '  emite-0.9.20-2-x86_64.pkg.tar.zst' emite-0.9.20-2-SHA256SUMS | sha256sum -c - &&
-  sudo pacman -U ./emite-0.9.20-2-x86_64.pkg.tar.zst
+grep -F '  emite-0.10.0-1-x86_64.pkg.tar.zst' SHA256SUMS | sha256sum -c - &&
+  sudo pacman -U ./emite-0.10.0-1-x86_64.pkg.tar.zst
 ```
 
-Open **Emite** from the app menu or run `emite`. The optional [network helper](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-network-helper-0.9.20-2-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/emite-0.9.20-2-source.tar.gz).
+Open **Emite** from the app menu or run `emite`. The optional [network helper](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/emite-network-helper-0.10.0-1-x86_64.pkg.tar.zst) handles temporary UFW exceptions. [Download the source archive](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-source.tar.gz).
 
-If you already use the optional helper, upgrade both packages together with `sudo pacman -U ./emite-0.9.20-2-x86_64.pkg.tar.zst ./emite-network-helper-0.9.20-2-x86_64.pkg.tar.zst`. Confirm replacement of the previous packages.
+If you already use the optional helper, upgrade both packages together with `sudo pacman -U ./emite-0.10.0-1-x86_64.pkg.tar.zst ./emite-network-helper-0.10.0-1-x86_64.pkg.tar.zst`. Confirm replacement of the previous packages.
 
 ## Build
 

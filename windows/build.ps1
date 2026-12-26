@@ -31,7 +31,17 @@ Copy-Item 'media.py','viewer.html','frames.html','requirements.txt','../data/air
 if ($LASTEXITCODE) {throw 'Codec and receiver tests failed'}
 & "$runtime/python.exe" -B -X utf8 ../src/tests/test-airplay-video.py
 if ($LASTEXITCODE) {throw 'AirPlay tests failed'}
-$sources = @('Symbols.cs','Theme.cs','Capture.cs','Media.cs','Destinations.cs','Session.cs','Countdown.cs','Main.cs','Tests.cs')
+$versionLine = Select-String -Path '../meson.build' -Pattern "^  version: '([0-9]+\.[0-9]+\.[0-9]+)',"
+if (!$versionLine) { throw 'Missing project version' }
+$version = $versionLine.Matches[0].Groups[1].Value
+@"
+using System.Reflection;
+[assembly: AssemblyProduct("Emite")]
+[assembly: AssemblyVersion("$version.0")]
+[assembly: AssemblyFileVersion("$version.0")]
+[assembly: AssemblyInformationalVersion("$version")]
+"@ | Set-Content 'build\Version.cs' -Encoding ascii
+$sources = @('build\Version.cs','Symbols.cs','Theme.cs','Capture.cs','Media.cs','Destinations.cs','Session.cs','Countdown.cs','Main.cs','Tests.cs')
 & $compiler @flags /target:winexe "/out:$dist/Emite.exe" @sources
 if ($LASTEXITCODE) {throw 'Build failed'}
 & "$dist/Emite.exe" --test | Out-Host

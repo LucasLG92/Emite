@@ -63,8 +63,34 @@ jobs:
             done
           done
 
-  publish:
+  installer:
     needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stage the tested portable build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_RUN: ${{ needs.verify.outputs.windows }}
+        run: |
+          gh run download "$env:WINDOWS_RUN" -n Emite-Windows-x64 -D windows/build/Emite
+          if ($LASTEXITCODE) { throw 'Cannot download portable build' }
+      - name: Build and test the installer and uninstaller
+        run: |
+          $version = (Select-String '^pkgver=' packaging/arch/PKGBUILD).Line.Split('=')[1]
+          if ((Get-Item windows/build/Emite/Emite.exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Incorrect application version' }
+          ./windows/test-installer.ps1 -Version $version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Emite-Windows-Setup
+          path: windows/build/*-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [verify, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -74,6 +100,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Emite-Windows-Setup
+          path: out
       - name: Check packages and assemble downloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,7 +116,7 @@ jobs:
           grep -Fq "version: '$version'" meson.build
           test -s ".github/releases/v$version.md"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          mkdir out
+          test -s "out/Emite-$version-Windows-x64-Setup.exe"
           gh run download "$ARCH_RUN" -n Emite-Arch-x86_64 -D arch
           (cd arch && sha256sum --check SHA256SUMS)
           cp arch/emite-"$version"-*-x86_64.pkg.tar.zst out/
@@ -98,12 +128,14 @@ jobs:
           zip -qr "out/Emite-$version-Windows-x64.zip" Emite
           unzip -tq "out/Emite-$version-Windows-x64.zip"
           git archive --prefix="Emite-$version/" --format=tar.gz -o "out/Emite-$version-source.tar.gz" "$GITHUB_SHA"
-          (cd out && sha256sum *.zip *.tar.gz *.pkg.tar.zst > SHA256SUMS && sha256sum --check SHA256SUMS)
+          (cd out && sha256sum *.exe *.zip *.tar.gz *.pkg.tar.zst > SHA256SUMS && sha256sum --check SHA256SUMS)
       - name: Publish binaries and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          grep -hoE "releases/download/v$VERSION/[A-Za-z0-9._-]+" README.md docs/README.es.md windows/README.md ".github/releases/v$VERSION.md" | cut -d/ -f4 | sort -u > required.txt
+          diff -u required.txt <(ls -1 out | sort)
           gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --latest \
-            --title "Emite $VERSION · Windows & Arch Linux" \
+            --title "Emite $VERSION · Obsidian · Windows & Arch Linux" \
             --notes-file ".github/releases/v$VERSION.md"

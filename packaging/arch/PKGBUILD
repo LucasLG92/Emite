@@ -1,7 +1,7 @@
 pkgbase=emite
 pkgname=('emite' 'emite-network-helper')
-pkgver=0.9.20
-pkgrel=2
+pkgver=0.10.0
+pkgrel=1
 arch=('x86_64')
 license=('GPL-3.0-or-later')
 makedepends=(

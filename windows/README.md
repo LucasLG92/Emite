@@ -4,7 +4,7 @@
 
 ## English
 
-### In development on main
+### Obsidian · Emite 0.10.0
 
 - Use the sun and moon next to Emite to switch between light and dark Obsidian, even during a session. The choice is saved on this PC. Use Tab to focus the selected theme or source, then use the arrow keys to change it. Choosing a source type leaves capture off until you confirm.
 - **Choose window** or **Choose screen** opens the picker. For windows, type part of the title to filter. Press ↓ to select the first match. Changing the query clears your selection. Select the exact source to enable **Share**. Refreshing clears the selection. **F1** opens the shortcut guide.
@@ -26,13 +26,13 @@
 
 ### Stable downloads
 
-[Install Emite for Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) and open it from Start.
+[Install Emite for Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-Windows-x64-Setup.exe) and open it from Start.
 
-[Download the portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extract the entire ZIP and open **Emite.exe**. Keep the runtime folder and QRCoder.dll next to the executable.
+[Download the portable ZIP](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-Windows-x64.zip). Extract the entire ZIP and open **Emite.exe**. Keep the runtime folder and QRCoder.dll next to the executable.
 
 1. Choose **Share by link** or a wireless destination. Selecting Google Cast or AirPlay starts discovery. Use **Add by IP** to enter an address directly.
 2. Select **One window** or **Full screen** and decide whether to share system audio. Check the summary at the bottom.
-3. Click **Start sharing**, select the specific window or monitor and confirm with **Share**. Cancelling leaves capture off. During a session, use **Copy link** or open **Mini**.
+3. Click **Choose window** or **Choose screen**, select the specific window or monitor and confirm with **Share**. Cancelling leaves capture off. During a session, use **Copy link** or open **Mini**.
 
 **Settings** lets you change the language and local IPv4 address. Pick the network your audience can reach. Use 127.0.0.1 only for a test on the same PC.
 
@@ -45,7 +45,7 @@
 
 **System audio** is off by default. It shares all sound from the default Windows output via WASAPI, including notifications. Choose the output before starting. Freeze and Privacy mute the encoded audio. On Miracast the physical audio route is controlled by Windows independently. The checkbox controls the web stream in this mode. Windows may continue playing system audio on the wireless display even during a pause.
 
-**Switch sources (development build)** · Click **Change window** or **Change screen**, or press `Ctrl + Shift + W` in Emite or Mini. Privacy starts before the picker opens. Select another source of the same type, check its name and press **Show**. Cancelling leaves the previous source hidden. The link, QR code and receiver stay connected. If a capture blocks for 2.5 seconds, Emite also turns on Privacy. Wait for the source to respond or change it before resuming. Receivers may still play buffered content briefly.
+**Switch sources** · Click **Change window** or **Change screen**, or press `Ctrl + Shift + W` in Emite or Mini. Privacy starts before the picker opens. Select another source of the same type, check its name and press **Show**. Cancelling leaves the previous source hidden. The link, QR code and receiver stay connected. If a capture blocks for 2.5 seconds, Emite also turns on Privacy. Wait for the source to respond or change it before resuming. Receivers may still play buffered content briefly.
 
 Zoom, Freeze, Privacy, Stop and Mini use Ctrl + Shift + Z, F, P, S and M respectively in both the main window and Mini. Closing Mini restores the controls. Minimized windows pause capture. Some protected or accelerated windows can appear black.
 
@@ -53,7 +53,7 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ## Español
 
-### En desarrollo en main
+### Obsidian · Emite 0.10.0
 
 - Usa el sol y la luna junto a Emite para elegir Obsidian claro u oscuro, incluso durante la emisión. El tema se guarda en este equipo. Pulsa Tab para llegar al tema o al tipo de fuente seleccionado y usa las flechas para cambiarlo. La captura sigue desactivada hasta que confirmes la fuente.
 - **Elegir ventana** o **Elegir pantalla** abre el selector. Para buscar una ventana, escribe parte del título y pulsa ↓ para seleccionar el primer resultado. Cambiar la búsqueda borra la selección. Selecciona la fuente exacta para habilitar **Compartir**. Al actualizar la lista se borra la selección. **F1** abre la guía de atajos.
@@ -75,13 +75,13 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ### Descargas estables
 
-[Instala Emite para Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64-Setup.exe) y ábrelo desde Inicio.
+[Instala Emite para Windows x64](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-Windows-x64-Setup.exe) y ábrelo desde Inicio.
 
-[Descarga el ZIP portátil](https://github.com/LucasLG92/Emite/releases/download/v0.9.20/Emite-0.9.20-Windows-x64.zip). Extrae todo el ZIP y abre **Emite.exe**. Conserva la carpeta runtime y QRCoder.dll junto al ejecutable.
+[Descarga el ZIP portátil](https://github.com/LucasLG92/Emite/releases/download/v0.10.0/Emite-0.10.0-Windows-x64.zip). Extrae todo el ZIP y abre **Emite.exe**. Conserva la carpeta runtime y QRCoder.dll junto al ejecutable.
 
 1. Elige **Compartir por enlace** o un destino inalámbrico. Google Cast y AirPlay inician la búsqueda al seleccionarlos. Usa **Añadir por IP** para indicar una dirección directamente.
 2. Elige **Una ventana** o **Pantalla completa** y decide si quieres compartir el audio. Comprueba el resumen inferior.
-3. Pulsa **Empezar a compartir**, selecciona la ventana o pantalla concreta y confirma con **Compartir**. Si cancelas, la captura queda desactivada. Durante la emisión puedes **Copiar enlace** o abrir **Mini**.
+3. Pulsa **Elegir ventana** o **Elegir pantalla**, selecciona la ventana o pantalla concreta y confirma con **Compartir**. Si cancelas, la captura queda desactivada. Durante la emisión puedes **Copiar enlace** o abrir **Mini**.
 
 En **Ajustes** puedes cambiar el idioma y la IPv4 local. Elige la red en la que esté el alumnado. Usa 127.0.0.1 solo para probar en el mismo PC.
 
@@ -94,7 +94,7 @@ En **Ajustes** puedes cambiar el idioma y la IPv4 local. Elige la red en la que 
 
 **Audio del sistema** empieza desactivado. Comparte todo el sonido de la salida predeterminada de Windows mediante WASAPI, incluidas las notificaciones. Elige la salida antes de empezar. Congelar y Privacidad silencian el audio codificado. En Miracast, Windows gestiona por separado el sonido de la pantalla física. La casilla controla el enlace web en ese modo. El audio del sistema puede seguir sonando en la pantalla inalámbrica durante la pausa.
 
-**Cambiar de fuente (versión en desarrollo)** · Pulsa **Cambiar de ventana** o **Cambiar de pantalla**, o usa `Ctrl + Mayús + W` en Emite o Mini. La privacidad se activa antes de abrir el selector. Elige otra fuente del mismo tipo, revisa su nombre y pulsa **Mostrar**. Si cancelas, la fuente anterior queda oculta. Se conservan el enlace, el QR y la conexión al receptor. Si la captura se bloquea durante 2,5 segundos, Emite también activa Privacidad. Espera a que la fuente responda o cámbiala antes de reanudar. El receptor puede reproducir unos segundos de contenido ya enviado.
+**Cambiar de fuente** · Pulsa **Cambiar de ventana** o **Cambiar de pantalla**, o usa `Ctrl + Mayús + W` en Emite o Mini. La privacidad se activa antes de abrir el selector. Elige otra fuente del mismo tipo, revisa su nombre y pulsa **Mostrar**. Si cancelas, la fuente anterior queda oculta. Se conservan el enlace, el QR y la conexión al receptor. Si la captura se bloquea durante 2,5 segundos, Emite también activa Privacidad. Espera a que la fuente responda o cámbiala antes de reanudar. El receptor puede reproducir unos segundos de contenido ya enviado.
 
 En la ventana principal y en Mini, Ctrl + Mayús + Z, F, P, S y M controlan Zoom, Congelar, Privacidad, Detener y Mini. Cierra Mini para restaurar la ventana. Minimizar la ventana compartida pausa la captura. Algunas ventanas protegidas o con aceleración gráfica pueden verse negras.
 

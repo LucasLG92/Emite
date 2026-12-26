@@ -6,23 +6,19 @@ on:
         description: Published version without v
         required: true
         type: string
-  push:
-    branches: [main]
-    paths: ['windows/installer.iss', '.github/workflows/installer.yml']
 
 permissions:
   contents: read
 
 jobs:
   setup:
-    if: >-
-      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'installer: v'))
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
       contents: write
     env:
-      VERSION: ${{ inputs.version || '0.9.20' }}
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,25 +34,8 @@ jobs:
           $hash = (Get-FileHash $zip).Hash.ToLowerInvariant()
           if ((Get-Content SHA256SUMS) -cnotcontains "$hash  $zip") { throw 'Checksum mismatch' }
           Expand-Archive $zip windows/build
-      - name: Compile bilingual installer
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc /Qp "/DAppVersion=$env:VERSION" windows/installer.iss
-          if ($LASTEXITCODE) { throw 'Compilation failed' }
-      - name: Test installation, installed app and removal
-        run: |
-          $setup = "windows/build/Emite-$env:VERSION-Windows-x64-Setup.exe"
-          $dir = "$env:RUNNER_TEMP\Emite Test"
-          $flags = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-          $install = Start-Process $setup -Wait -PassThru -WindowStyle Hidden -ArgumentList "$flags /LANG=spanish /DIR=""$dir"""
-          if ($install.ExitCode) { throw "Install failed ($($install.ExitCode))" }
-          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Emite.lnk'
-          if (!(Test-Path $shortcut)) { throw 'Missing Start menu shortcut' }
-          & "$dir\Emite.exe" --test | Out-Host
-          if ($LASTEXITCODE) { throw 'Installed application failed tests' }
-          $remove = Start-Process "$dir\unins000.exe" -Wait -PassThru -WindowStyle Hidden -ArgumentList $flags
-          if ($remove.ExitCode -or (Test-Path "$dir\Emite.exe") -or (Test-Path $shortcut)) { throw 'Removal failed' }
+      - name: Compile, install, test and remove the bilingual installer
+        run: ./windows/test-installer.ps1 -Version $env:VERSION
       - name: Add tested installer and checksum to existing release
         working-directory: windows/build
         env:

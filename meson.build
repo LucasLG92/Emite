@@ -1,5 +1,5 @@
 project('emite', 'c',
-  version: '0.9.20',
+  version: '0.10.0',
   meson_version: '>= 0.59.0',
 )
 

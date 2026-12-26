@@ -10,7 +10,7 @@ En algunas pizarras, Emite selecciona **AirPlay · Vídeo en directo**. Elige la
 
 - Marca la estrella junto a la pantalla para reconocerla al volver a detectarla. Es un distintivo, no autentica al receptor ni inicia conexiones. Los identificadores se almacenan como huellas en `$XDG_CONFIG_HOME/emite/aula.ini` (normalmente `~/.config/emite/aula.ini`). También se guardan perfil, calidad y fps. El audio solo se recuerda si se activa esa preferencia. No se guardan permisos de captura, PIN ni enlaces.
 - **Ahorro con batería** adapta el perfil Docente al iniciar si el portátil se está descargando. Al volver a enchufarlo, la siguiente emisión recupera el perfil Docente. El resto de perfiles no cambian. La búsqueda de pantallas se pausa al minimizar el selector inicial.
-- **Zoom 2×**: durante una emisión compatible, pulsa la rueda del ratón sobre la ventana de Emite o sobre la barra mini. El receptor verá el centro ampliado. En las compilaciones de `main`, usa la cuadrícula junto a Zoom para elegir otra zona. Muévete con `Ctrl + Mayús + flechas` y vuelve al centro con `Ctrl + Mayús + Inicio`. Otro clic central restablece la vista completa. También sirven el botón de zoom y `Ctrl+Mayús+Z`. No se cambia la resolución del escritorio ni se capturan clics de otras aplicaciones. El zoom se bloquea mientras hay una pausa o se proyecta el QR.
+- **Zoom 2×**: durante una emisión compatible, pulsa la rueda del ratón sobre la ventana de Emite o sobre la barra mini. El receptor verá el centro ampliado. Usa la cuadrícula junto a Zoom para elegir otra zona. Muévete con `Ctrl + Mayús + flechas` y vuelve al centro con `Ctrl + Mayús + Inicio`. Otro clic central restablece la vista completa. También sirven el botón de zoom y `Ctrl+Mayús+Z`. No se cambia la resolución del escritorio ni se capturan clics de otras aplicaciones. El zoom se bloquea mientras hay una pausa o se proyecta el QR.
 - **Congelar** (`Ctrl+Mayús+F`) mantiene la última imagen disponible y silencia el audio sin cerrar la conexión. Pulsa **Reanudar** o repite el atajo para volver al directo. **Ocultar** sustituye la imagen fija por la tarjeta de privacidad. Congelar no crea una captura independiente en disco. El vídeo HLS puede incluir la imagen fija en segmentos temporales almacenados en disco. Si aún no hay imagen en una salida o no es seguro conservarla, esa salida muestra la tarjeta neutra. Esto no bloquea el portátil. El zoom y la imagen fija requieren vídeo bruto en memoria de sistema; no se fuerzan copias de superficies gráficas opacas.
 - **Privacidad** (`Ctrl+Mayús+P`) sustituye la imagen por una tarjeta neutra y silencia la salida de audio de Emite. El portal sigue capturando. El receptor puede reproducir unos segundos ya almacenados: comprueba la tarjeta antes de abrir material privado. La misma tecla reanuda. Si el motor externo de AirPlay no permite esta protección, utiliza **Detener**. La pausa no retira datos enviados antes ni sustituye a detener la emisión.
 - **Mini** (`Ctrl+Mayús+M`) abre una barra compacta. El botón de restaurar o cerrar la barra vuelve a la ventana principal sin cortar. `Ctrl+Mayús+S` detiene. Los atajos son locales a las ventanas de Emite, no globales. En Plasma, el icono de bandeja durante la sesión permite abrir, entrar en mini, pausar o detener; solo la interfaz permite reanudar.
@@ -22,19 +22,19 @@ En algunas pizarras, Emite selecciona **AirPlay · Vídeo en directo**. Elige la
 Descarga y verifica el paquete siguiendo las [instrucciones de instalación](README.es.md#instalación). Para instalarlo desde la carpeta de descarga, ejecuta
 
 ```bash
-sudo pacman -U ./emite-0.9.20-2-x86_64.pkg.tar.zst
+sudo pacman -U ./emite-0.10.0-1-x86_64.pkg.tar.zst
 ```
 
 Abre **Emite** desde el menú de KDE. Si lo prefieres, ejecuta `emite` en una terminal.
 
 ## Compartir pantalla
 
-En `main`, el botón **Empezar a compartir** de la versión estable se llama **Elegir ventana** o **Elegir pantalla**. Si falta espacio, **Revisar fuente** te lleva primero a las opciones de imagen y audio. Confirma la captura en el portal de tu escritorio.
+Según la fuente seleccionada, el botón muestra **Elegir ventana** o **Elegir pantalla**. Si falta espacio, **Revisar fuente** te lleva primero a las opciones de imagen y audio. Confirma la captura en el portal de tu escritorio.
 
 1. Abre **Compartir pantalla** en la pizarra y comprueba que su receptor Miracast o Google Cast esté habilitado. En algunas SMART Board ese receptor está integrado en la aplicación de la propia pizarra.
 2. Si usas Miracast por Wi‑Fi Direct, deja el Wi‑Fi del portátil encendido. Para Google Cast o Miracast por red local, conecta ambos equipos a la misma red.
 3. Abre **Emite** y selecciona el destino en **Dispositivos cercanos**. Puedes cambiar la calidad de vídeo y los fotogramas en **Ajustes**.
-4. Elige **Pantalla completa** o **Una ventana**. Si quieres incluir el sonido del equipo, activa **Compartir audio del sistema**. Pulsa **Empezar a compartir** y confirma la fuente en KDE. Si la pizarra muestra un aviso, acepta la conexión.
+4. Elige **Pantalla completa** o **Una ventana**. Si quieres incluir el sonido del equipo, activa **Compartir audio del sistema**. Pulsa **Elegir ventana** o **Elegir pantalla** y confirma la fuente en KDE. Si la pizarra muestra un aviso, acepta la conexión.
 5. Pulsa **Detener emisión** para cerrar la sesión.
 
 Con **Pantalla completa** también puedes crear una pantalla virtual en el selector de KDE, incluida la opción de 3840 × 2160. Google Cast reescala esa captura a 1080p en el perfil normal o a 720p en el perfil de compatibilidad.
@@ -43,15 +43,15 @@ Si la pizarra ofrece únicamente **un código de sesión de SMART Mirror**, tend
 
 ## Apple TV y televisores con AirPlay
 
-Activa AirPlay en el televisor y conéctalo a la misma red local IPv4 que el portátil. En Plasma (Wayland), abre Emite y selecciona su fila **AirPlay · Red local**. Elige **Pantalla completa** o **Una ventana** y pulsa **Empezar a compartir**. Confirma primero la ventana o pantalla en KDE. Si el televisor muestra un código, introdúcelo en Emite. El estado cambia a «Emisión en curso» cuando el motor empieza a enviar fotogramas. Puedes dejar una diapositiva quieta y pasar a la siguiente dentro de la misma sesión.
+Activa AirPlay en el televisor y conéctalo a la misma red local IPv4 que el portátil. En Plasma (Wayland), abre Emite y selecciona su fila **AirPlay · Red local**. Elige **Pantalla completa** o **Una ventana** y pulsa **Elegir ventana** o **Elegir pantalla**. Confirma primero la ventana o pantalla en KDE. Si el televisor muestra un código, introdúcelo en Emite. El estado cambia a «Emisión en curso» cuando el motor empieza a enviar fotogramas. Puedes dejar una diapositiva quieta y pasar a la siguiente dentro de la misma sesión.
 
 Si UFW está activo, instala `emite-network-helper` y autoriza la excepción que muestra KDE. El asistente abre temporalmente los puertos UDP 60000–60010 para la dirección del televisor mientras dure la sesión. La compatibilidad depende del receptor y de la versión de AirPlay. La [documentación de Doubletake](https://github.com/omarroth/doubletake/blob/v0.6.0/docs/compatibility.md) detalla los receptores probados por sus autores.
 
 ## Compartir por enlace
 
-Conecta el portátil y los dispositivos que verán la emisión a la misma red local IPv4. Elige **Compartir por enlace**, selecciona la fuente y pulsa **Empezar a compartir**. Cuando la invitación esté activa, usa **Copiar enlace corto** o muestra el código QR para entrar directamente. La invitación usa `pz.local:8787` cuando la red admite ese nombre y el puerto está libre. Si abres la dirección principal, introduce el PIN de cuatro cifras que muestra Emite. El QR también funciona en dispositivos que necesitan conectarse por la IP local.
+Conecta el portátil y los dispositivos que verán la emisión a la misma red local IPv4. Elige **Compartir por enlace**, selecciona la fuente y pulsa **Elegir ventana** o **Elegir pantalla**. Cuando la invitación esté activa, usa **Copiar enlace corto** o muestra el código QR para entrar directamente. La invitación usa `pz.local:8787` cuando la red admite ese nombre y el puerto está libre. Si abres la dirección principal, introduce el PIN de cuatro cifras que muestra Emite. El QR también funciona en dispositivos que necesitan conectarse por la IP local.
 
-Para que otras personas puedan ver lo que proyectas en una pizarra o televisión, activa **Acceso para el alumnado** antes de empezar o durante la proyección. Emite muestra el QR, el código de cuatro cifras y el botón **Copiar enlace corto**. Quien esté en la misma red puede escanear el QR, abrir el enlace o introducir el código en la página de acceso. Puedes desactivar el interruptor en cualquier momento y seguir proyectando. En cada nueva emisión, tú decides cuándo abrir el acceso. Al detener la emisión se cierran ambos destinos. El enlace y el QR están disponibles desde el principio. En la versión en desarrollo, abrir la página no activa el codificador. Al pulsar **Reproducir**, el vídeo tarda unos segundos en prepararse. Si nadie solicita vídeo durante 30 segundos, Emite libera el codificador del enlace. Se puede volver a entrar con el mismo QR mientras el acceso siga activo.
+Para que otras personas puedan ver lo que proyectas en una pizarra o televisión, activa **Acceso para el alumnado** antes de empezar o durante la proyección. Emite muestra el QR, el código de cuatro cifras y el botón **Copiar enlace corto**. Quien esté en la misma red puede escanear el QR, abrir el enlace o introducir el código en la página de acceso. Puedes desactivar el interruptor en cualquier momento y seguir proyectando. En cada nueva emisión, tú decides cuándo abrir el acceso. Al detener la emisión se cierran ambos destinos. El enlace y el QR están disponibles desde el principio. Abrir la página no activa el codificador. Al pulsar **Reproducir**, el vídeo tarda unos segundos en prepararse. Si nadie solicita vídeo durante 30 segundos, Emite libera el codificador del enlace. Se puede volver a entrar con el mismo QR mientras el acceso siga activo.
 
 Con el acceso activo, pulsa **Mostrar QR en la pantalla** para proyectar el QR, la dirección de entrada y el código de cuatro cifras en grande. Pulsa **Volver al contenido** para recuperar en directo la misma ventana o pantalla. Los navegadores que ya están conectados siguen viendo el contenido. Si desactivas **Acceso para el alumnado**, la proyección vuelve al contenido automáticamente.
 
@@ -59,7 +59,7 @@ Si usas UFW, pulsa **Permitir acceso en esta red** durante la emisión. La excep
 
 El reproductor usa HLS en la red local y acumula varios segundos de vídeo. En este modo, el perfil **Automático** usa un objetivo fijo de 4 Mb/s. Puedes elegir otro bitrate antes de iniciar la emisión.
 
-En la versión en desarrollo, si la reproducción se atasca durante 15 segundos, el visor retira la imagen. Pulsa **Volver a intentar** para reconectar. Si se ha cerrado la sesión, pide una nueva invitación.
+Si la reproducción se atasca durante 15 segundos, el visor retira la imagen. Pulsa **Volver a intentar** para reconectar. Si se ha cerrado la sesión, pide una nueva invitación.
 
 ## Calidad de vídeo
 
