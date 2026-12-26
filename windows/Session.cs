@@ -15,7 +15,12 @@ namespace Emite {
     // All clients share the same encoded frame. HLS uses a temporary rolling playlist when enabled.
     sealed class Session : IDisposable {
         readonly TcpListener server;
-        readonly string route;
+        sealed class Invitation {
+            public readonly string Route=NewRoute();
+            public long LastViewer;
+        }
+        volatile Invitation audience=new Invitation();
+        readonly string receiverRoute=NewRoute();
         readonly string host;
         readonly SemaphoreSlim slots = new SemaphoreSlim(48);
         readonly byte[] hidden;
@@ -27,13 +32,15 @@ namespace Emite {
             public Frame(byte[] data,int id,bool silent=true) {Data=data;Id=id;Silent=silent;}
         }
         volatile Frame current;
-        long lastViewer;
+        internal byte[] PublishedFrame {get {return current.Data;}}
         readonly Func<long> milliseconds;
         volatile bool web;
         bool webAudio;
         public bool HasViewer {
             get {
-                long seen=Interlocked.Read(ref lastViewer);
+                var link=audience;
+                if(link==null) return false;
+                long seen=Interlocked.Read(ref link.LastViewer);
                 return seen!=0 && milliseconds()+1-seen<(web?30000:5000);
             }
         }
@@ -44,14 +51,14 @@ namespace Emite {
         static extern int memcmp(byte[] left,byte[] right,UIntPtr length);
         public string MediaStatus {get {return media==null?"":media.Status;}}
         public void EnableMedia(string kind,string target,int port,bool audio) {
-            media=new Media(kind,target,port,audio,Url,current.Data);
+            media=new Media(kind,target,port,audio,ReceiverUrl,current.Data);
         }
         public void EnableWeb(bool audio) {
             webAudio=audio;
             web=true;
         }
         // Only the UI thread starts or disposes workers. HTTP readers signal demand
-        // through lastViewer and use a local reference for the duration of a request.
+        // on their own invitation and use a local reference during each request.
         public void RefreshWeb() {
             if(!web || stopped) return;
             if(HasViewer) {
@@ -74,22 +81,41 @@ namespace Emite {
             if(media!=null) media.Update(current.Data,IsSilent);
         }
         internal bool IsSilent {get {return muted || frozen || current.Silent;}}
-        public string Url { get; private set; }
+        public bool IsOpen {get {return audience!=null;}}
+        public string Url {
+            get {
+                var link=audience;
+                return link==null?null:"http://"+host+link.Route;
+            }
+        }
+        internal string ReceiverUrl {get {return "http://"+host+receiverRoute;}}
+
+        static string NewRoute() {
+            var key=new byte[24];
+            using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(key);
+            return "/"+BitConverter.ToString(key).Replace("-","")+"/";
+        }
+
+        public void ReplaceInvitation(bool open) {
+            audience=open?new Invitation():null;
+            // End an on-demand worker immediately. Cast and AirPlay keep playing.
+            if(web && media!=null) {
+                var old=media;
+                media=null;
+                old.Dispose();
+            }
+        }
 
         public Session(IPAddress address):this(address,null) {}
 
         internal Session(IPAddress address,Func<long> clock) {
             var age=System.Diagnostics.Stopwatch.StartNew();
             milliseconds=clock ?? (()=>age.ElapsedMilliseconds);
-            var key = new byte[24];
-            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(key);
-            route = "/" + BitConverter.ToString(key).Replace("-", "") + "/";
             hidden = Card();
             current = new Frame(hidden,0);
             server = new TcpListener(address, 0);
             server.Start(48);
             host = server.LocalEndpoint.ToString();
-            Url = "http://" + host + route;
             new Thread(Accept) { IsBackground = true }.Start();
         }
 
@@ -176,7 +202,11 @@ namespace Emite {
             bool ok = first.Length==3 && (first[0]=="GET" || first[0]=="HEAD" || first[0]=="OPTIONS") &&
                 header.IndexOf("\r\nHost: "+host+"\r\n",StringComparison.OrdinalIgnoreCase)>=0;
             string path=ok ? first[1].Split('?')[0] : "";
-            string file=path.StartsWith(route,StringComparison.Ordinal) ? path.Substring(route.Length) : null;
+            var link=audience;
+            bool receiver=!web && media!=null && path.StartsWith(receiverRoute,StringComparison.Ordinal);
+            string file=receiver ? path.Substring(receiverRoute.Length) :
+                link!=null && path.StartsWith(link.Route,StringComparison.Ordinal)?path.Substring(link.Route.Length):null;
+            if(receiver && file!="video.m3u8" && !file.EndsWith(".ts",StringComparison.Ordinal)) file=null;
             byte[] body=null;
             string type="text/html; charset=utf-8";
             bool cors=false;
@@ -184,7 +214,7 @@ namespace Emite {
             string revision="";
             bool unchanged=false;
             if(file=="frame") {
-                if(first[0]=="GET" && !web) Interlocked.Exchange(ref lastViewer,milliseconds()+1);
+                if(first[0]=="GET" && !web) Interlocked.Exchange(ref link.LastViewer,milliseconds()+1);
                 var frame=current;
                 unchanged=header.IndexOf("\r\nX-Emite-Frame: "+frame.Id+"\r\n",StringComparison.OrdinalIgnoreCase)>=0;
                 revision="X-Emite-Frame: "+frame.Id+"\r\n";
@@ -197,10 +227,10 @@ namespace Emite {
                 type="application/javascript";
             } else if(file!=null && (web || media!=null)) {
                 if(web && file=="video.m3u8" && first[0]=="GET") {
-                    Interlocked.Exchange(ref lastViewer,milliseconds()+1);
+                    Interlocked.Exchange(ref link.LastViewer,milliseconds()+1);
                     // Wait asynchronously for the first complete playlist, not on the UI
                     // thread. Other viewers join the same encoder during startup.
-                    for(int i=0;i<100 && !stopped;i++) {
+                    for(int i=0;i<100 && !stopped && link==audience;i++) {
                         var worker=media;
                         if(worker!=null && worker.State!="STARTING") break;
                         await Task.Delay(100);
@@ -210,7 +240,7 @@ namespace Emite {
                 var active=media;
                 if(active!=null) asset=active.Open(file);
                 if(web && asset!=null && first[0]=="GET")
-                    Interlocked.Exchange(ref lastViewer,milliseconds()+1);
+                    Interlocked.Exchange(ref link.LastViewer,milliseconds()+1);
                 type=file=="hls.min.js"?"application/javascript":file=="video.m3u8"?
                      "application/vnd.apple.mpegurl":"video/mp2t";
                 cors=asset!=null && file!="hls.min.js";
@@ -224,7 +254,7 @@ namespace Emite {
                     (cors?"Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Range, Content-Type\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n":
                           "Cross-Origin-Resource-Policy: same-origin\r\n")+
                     (unchanged?"":"Content-Length: "+length+"\r\n")+"Connection: close\r\n\r\n";
-                if(stopped) return;
+                if(stopped || (!receiver && link!=audience)) return;
                 var head=Encoding.ASCII.GetBytes(response);
                 stream.Write(head,0,head.Length);
                 if(first[0]!="GET" || unchanged || length==0) return;

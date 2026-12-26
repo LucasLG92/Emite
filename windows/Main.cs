@@ -12,7 +12,8 @@ namespace Emite {
     // The UI clock ticks at 100 ms. Back off on still slides, not on moving video.
     sealed class CapturePace {
         int repeats,skip;
-        public void Reset() {repeats=skip=0;}
+        public SlideCache Slides {get; private set;}
+        public void Reset() {repeats=skip=0;Slides=null;}
         public bool Due() {
             if(skip==0) return true;
             skip--;
@@ -20,6 +21,8 @@ namespace Emite {
         }
         public void Recorded(bool changed,bool eco) {
             repeats=changed?0:Math.Min(repeats+1,5);
+            if(changed) Slides=null;
+            else if(repeats==2) Slides=new SlideCache();
             skip=repeats==5?(eco?4:2):(eco?1:0);
         }
     }
@@ -30,6 +33,9 @@ namespace Emite {
         readonly Timer clock=new Timer { Interval=100 };
         readonly Panel home=new Panel(),live=new Panel();
         readonly PictureBox qr=new PictureBox();
+        Tile access;
+        Label closed;
+        Sheet accessSheet;
         readonly Tile[] destinations=new Tile[4];
         Tile settings,start,window,screen,audio,manual,copy,zoom,freeze,privacy,mini,restore,change;
         Label first,second,devices,summary,description,status,details,liveSource,instructions,elapsed;
@@ -76,6 +82,8 @@ namespace Emite {
             var brand=Theme.Label(this,54,6,110,38,"Emite",17,true);
             Theme.Drag(this,brand);
             settings=new Tile(this,650,7,111,36,"\uE713","plain",Settings);
+            access=new Tile(this,202,7,178,36,"\uE8C8","",ManageAccess);
+            access.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             timerButton=new Tile(this,388,7,180,36,"\uE916","",ChooseTimer);
             timerButton.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             mute=new Tile(this,576,7,185,36,"\uE74F","",delegate {
@@ -184,6 +192,11 @@ namespace Emite {
             };
             qr.Bounds=new Rectangle(27,24,250,250);
             qr.SizeMode=PictureBoxSizeMode.Zoom;qr.BackColor=Color.White;live.Controls.Add(qr);
+            qr.Cursor=Cursors.Hand;
+            qr.Click+=delegate {ManageAccess();};
+            closed=Theme.Label(live,27,24,250,250,"",19,true);
+            closed.BackColor=Theme.Side;
+            closed.TextAlign=ContentAlignment.MiddleCenter;
             copy=new Tile(live,27,292,250,42,"\uE8C8","",Copy);
             copy.BackColor=Theme.Side;
             elapsed=Theme.Label(live,27,344,250,33,"",15,true);
@@ -210,6 +223,8 @@ namespace Emite {
             bool active=session!=null;
             live.Visible=active;home.Visible=!active;
             settings.Visible=settings.Enabled=!active;
+            access.Visible=access.Enabled=active;
+            access.Set(T("QR access","Acceso QR"));
             timerButton.Visible=timerButton.Enabled=active;
             timerButton.Set(countdown==null?T("Timer","Temporizador"):T("End timer","Quitar temporizador"),"",countdown!=null);
             mute.Visible=mute.Enabled=active && sound;
@@ -244,16 +259,29 @@ namespace Emite {
             change.Enabled=countdown==null;
             ecoLive.Set(eco?T("Eco on","Eco activo"):T("Eco off","Eco inactivo"),"",eco);
             privacy.Enabled=!stalled || pending==null;
-            mini.Set("Mini");copy.Set(T("Copy link","Copiar enlace"));
+            mini.Set("Mini");
+            qr.Visible=session.IsOpen;
+            closed.Visible=!session.IsOpen;
+            closed.Text=T("Browser access closed","Acceso web cerrado");
+            copy.Set(session.IsOpen?T("Copy link","Copiar enlace"):T("Create new link","Crear enlace nuevo"));
+            if(mode==0 || mode==3) {
+                if(!session.IsOpen) details.Text=T("Create a new link to invite viewers.","Crea un enlace nuevo para invitar al alumnado.");
+                else if(session.MediaStatus=="") details.Text=IPAddress.IsLoopback(local)?
+                    T("Local preview on this PC only","Vista local solo en este PC"):
+                    T("Scan the QR code or copy the link.","Escanea el QR o copia el enlace.");
+            }
             zoom.Enabled=!hidden && !paused;freeze.Enabled=!hidden && (!standby || paused);
             status.Text=hidden?T("Privacy on","Privacidad activada"):paused?T("Frozen","Imagen congelada"):
+                mode==0 && !session.IsOpen?T("Link closed","Enlace cerrado"):
                 standby?T("Waiting for viewers","Esperando espectadores"):
                 missing?T("Waiting for source","Esperando la fuente"):T("Sharing","Emitiendo");
             liveSource.Text=source==null?SourceName:source.ToString();
             instructions.Text=stalled?T("Capture timed out. Restore the source or choose another one. Press Show when ready.",
                 "La captura tardó demasiado. Recupera la fuente o elige otra. Pulsa Mostrar cuando estés listo."):
-                hidden?T("Check your selection above. Press Show to resume with the same link and QR code.",
-                "Revisa la selección de arriba. Pulsa Mostrar para reanudar con el mismo enlace y QR."):
+                hidden?T("Check your selection above. Press Show to resume. Browser access keeps its current setting.",
+                "Revisa la selección de arriba. Pulsa Mostrar para reanudar. Se conserva el estado del acceso web."):
+                !session.IsOpen?T("Previous links no longer work. Viewers may still see a few seconds of buffered video.",
+                "Los enlaces anteriores ya no funcionan. Puede quedar vídeo en el búfer durante unos segundos."):
                 standby?T("Capture starts when someone opens the link. Share the QR only on trusted networks.",
                 "La captura se inicia cuando alguien abre el enlace. Comparte el QR solo en redes de confianza."):
                 T("Share the QR only on trusted networks. Check the display before opening private content. Buffered video and audio may continue briefly.",
@@ -286,13 +314,13 @@ namespace Emite {
                 sampledAt=captures=0;
                 uptime.Restart();
                 elapsed.Text="00:00:00";
-                details.Text=IPAddress.IsLoopback(local)?T("Local preview on this PC only","Vista local solo en este PC"):
-                    T("Scan the QR code or copy the link.","Escanea el QR o copia el enlace.");
+                details.Text="";
                 revision++;missing=true;Render();clock.Start();TickFrame();
             } catch(Exception e) {Stop();MessageBox.Show(this,e.Message,"Emite");}
         }
 
         void SetPrivacy(bool value,bool timedOut=false) {
+            pace.Reset();
             countdown=null;
             hidden=value;
             paused=false;
@@ -321,6 +349,7 @@ namespace Emite {
 
         void Stop() {
             revision++;clock.Stop();uptime.Stop();
+            if(accessSheet!=null) accessSheet.Close();
             if(compact!=null) compact.Close();
             if(projection!=null) {projection.Dispose();projection=null;}
             previous="";
@@ -355,10 +384,11 @@ namespace Emite {
             if(!pace.Due()) return;
             int id=revision;
             var item=source;
+            var slides=pace.Slides;
             bool magnify=large;
             byte[] data=null;
             captureTime.Restart();
-            var read=pending=Task.Run(()=>item.Read(magnify));
+            var read=pending=Task.Run(()=>item.Read(magnify,slides));
             try {data=await read;}
             catch(Exception) {data=null;}
             // An old PrintWindow call can finish after a switch or even a new session.
@@ -370,12 +400,57 @@ namespace Emite {
             if(hidden) return;
             if(data!=null) captures++;
             bool changed=session.Show(data);
+            if(!changed && slides!=null) slides.ShareFrame(data,session.PublishedFrame);
             pace.Recorded(changed,eco);
             if(changed && projection!=null && !projection.IsDisposed) projection.Frame(data);
             if(missing!=(data==null)) {missing=data==null;Render();}
         }
 
+        void ChangeAccess(bool open) {
+            session.ReplaceInvitation(open);
+            var old=qr.Image;
+            qr.Image=open?MakeQr(session.Url):null;
+            if(old!=null) old.Dispose();
+            if(mode==0 && !paused && !hidden) {
+                revision++;
+                pace.Reset();
+                standby=true;
+                session.Show(null);
+            }
+            Render();
+        }
+
+        void ManageAccess() {
+            if(session==null || accessSheet!=null) return;
+            if(compact!=null) compact.Close();
+            if(!session.IsOpen) {ChangeAccess(true);return;}
+            var current=session;
+            int height=Math.Min(606,Screen.FromControl(this).WorkingArea.Height);
+            int side=Math.Min(400,height-205);
+            using(var sheet=new Sheet(T("Student access","Acceso del alumnado"),height)) {
+                var code=new PictureBox {Bounds=new Rectangle((490-side)/2,50,side,side),
+                    BackColor=Color.White,Image=qr.Image,SizeMode=PictureBoxSizeMode.Zoom,
+                    AccessibleName=T("Session QR code","Código QR de la sesión")};
+                sheet.Controls.Add(code);
+                var note=Theme.Label(sheet,20,side+57,450,78,T(
+                    "Both options disconnect current viewers. A connected display keeps playing. Buffered video may still play briefly.",
+                    "Ambas opciones desconectan a los espectadores web. La pantalla conectada sigue emitiendo. Puede quedar vídeo en el búfer."),14);
+                note.TextAlign=ContentAlignment.MiddleCenter;
+                new Tile(sheet,20,height-60,212,41,"","stop",delegate {sheet.DialogResult=DialogResult.No;})
+                    .Set(T("Close access","Cerrar acceso"));
+                new Tile(sheet,258,height-60,212,41,"","",delegate {sheet.DialogResult=DialogResult.Yes;})
+                    .Set(T("Renew link","Renovar enlace"));
+                accessSheet=sheet;
+                DialogResult result;
+                try {result=sheet.ShowDialog(this);}
+                finally {accessSheet=null;code.Image=null;}
+                if(current==session && (result==DialogResult.Yes || result==DialogResult.No))
+                    ChangeAccess(result==DialogResult.Yes);
+            }
+        }
+
         void Copy() {
+            if(!session.IsOpen) {ChangeAccess(true);return;}
             try {Clipboard.SetText(session.Url);copy.Set(T("Link copied","Enlace copiado"));}
             catch(ExternalException e) {MessageBox.Show(this,e.Message,"Emite");}
         }

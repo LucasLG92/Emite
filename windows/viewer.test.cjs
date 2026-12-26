@@ -48,7 +48,7 @@ function viewer(mode, language = 'en', blocked = false) {
   class Hls {
     static Events = {ERROR:'error'};
     static isSupported() { return mode === 'js'; }
-    constructor() { players.push(this); }
+    constructor(options) { this.options = options; players.push(this); }
     on(event, handler) { this.fail = () => handler(event, {fatal:true}); }
     loadSource(url) { assert.equal(url, 'video.m3u8'); }
     attachMedia() {}
@@ -87,6 +87,11 @@ test('Spanish native HLS resumes after autoplay is blocked', async () => {
   v.video.onplaying();
   assert.ok(v.section.hidden);
   assert.equal(v.timers.size, 0);
+});
+
+test('the Windows live player requests eviction of played segments', () => {
+  const v = viewer('js');
+  assert.equal(v.players[0].options.backBufferLength, 12);
 });
 
 test('fatal errors back off, stop and allow a fresh attempt', () => {

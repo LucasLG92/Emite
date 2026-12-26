@@ -80,7 +80,11 @@ button.addEventListener('click', () => {
     video.tabIndex = -1;
     if (!sourceReady) {
         if (window.Hls && window.Hls.isSupported()) {
-            hls = new window.Hls({ liveSyncDurationCount: 3 });
+            hls = new window.Hls({
+                liveSyncDurationCount: 3,
+                maxBufferLength: 12,
+                backBufferLength: 12
+            });
             const currentHls = hls;
             hls.on(window.Hls.Events.ERROR, (_, error) => {
                 if (error.fatal && hls === currentHls) showError(streamError);

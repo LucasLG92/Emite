@@ -129,6 +129,27 @@ namespace Emite {
                 TickFrame();
                 check(standby && pending==null && !freeze.Enabled && !mute.Visible,
                       "Silent link skips capture until a viewer requests frames");
+                ChangeAccess(true);
+                var firstUrl=session.Url;
+                BeginInvoke(new Action(delegate {accessSheet.Close();}));
+                access.PerformClick();
+                check(firstUrl==session.Url && qr.Visible,"Closing QR preview keeps the invitation");
+                BeginInvoke(new Action(delegate {
+                    accessSheet.Controls.OfType<Tile>().Single(x=>x.Text=="Renew link").PerformClick();
+                }));
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.L));
+                check(session.Url!=firstUrl && qr.Visible && Tests.Revoked(firstUrl),
+                      "Renewing browser access invalidates the first QR");
+                string secondUrl=session.Url;
+                BeginInvoke(new Action(delegate {
+                    accessSheet.Controls.OfType<Tile>().Single(x=>x.Text=="Close access").PerformClick();
+                }));
+                access.PerformClick();
+                check(!session.IsOpen && !qr.Visible && qr.Image==null && closed.Visible &&
+                      Tests.Revoked(secondUrl+"frame") && !session.HasViewer,"Close browser access without stopping");
+                copy.PerformClick();
+                check(session.IsOpen && qr.Visible && session.Url!=secondUrl && Tests.Get(session.Url).Length>0,
+                      "Reopen with a fresh QR");
             } finally {Stop();Hide();}
         }
     }
@@ -145,6 +166,14 @@ namespace Emite {
             }
         }
 
+        internal static bool Revoked(string url) {
+            try {Get(url);return false;}
+            catch(WebException error) {
+                using(var response=error.Response as HttpWebResponse)
+                    return response!=null && response.StatusCode==HttpStatusCode.NotFound;
+            }
+        }
+
         static void CheckWebDemand() {
             long now=0;
             using(var session=new Session(IPAddress.Loopback,()=>Interlocked.Read(ref now))) {
@@ -154,6 +183,15 @@ namespace Emite {
                       Get(url+"hls.min.js").Length>10000,"Web player loads without encoding");
                 session.RefreshWeb();
                 Check(!session.HasViewer && session.MediaStatus=="","Invitation alone leaves the HLS worker asleep");
+                var waiting=Task.Run(()=> {
+                    try {Get(url+"video.m3u8");return false;}
+                    catch(WebException) {return true;}
+                });
+                Check(SpinWait.SpinUntil(()=>session.HasViewer,3000),"Manifest is waiting before rotation");
+                session.ReplaceInvitation(true);
+                Check(waiting.Wait(3000) && waiting.Result && !session.HasViewer &&
+                      Revoked(url+"video.m3u8"),"Renewal cancels pending requests and their encoder demand");
+                url=session.Url;
                 for(int round=0;round<2;round++) {
                     var first=Task.Run(()=>Get(url+"video.m3u8"));
                     var second=Task.Run(()=>Get(url+"video.m3u8"));
@@ -213,6 +251,20 @@ namespace Emite {
                 using(var session=new Session(IPAddress.Loopback)) {
                     g.Clear(Color.Navy);
                     g.FillRectangle(Brushes.Red,400,225,800,450);
+                    var cache=new SlideCache();
+                    var still=cache.Encode(test,false);
+                    Check(Object.ReferenceEquals(still,cache.Encode(test,false)),"Reuse the encoded slide");
+                    session.Show((byte[])still.Clone());
+                    cache.ShareFrame(still,session.PublishedFrame);
+                    Check(Object.ReferenceEquals(session.PublishedFrame,cache.Encode(test,false)),
+                          "Cache shares the published JPEG array");
+                    session.Show(null);
+                    g.FillRectangle(Brushes.Green,4,8,2,2);
+                    var edited=cache.Encode(test,false);
+                    Check(!Object.ReferenceEquals(still,edited) && edited.SequenceEqual(Session.Encode(test,false)),
+                          "Tiny edits outside the center invalidate a slide");
+                    Check(cache.Encode(test,true).SequenceEqual(Session.Encode(test,true)),"Zoom invalidates a slide");
+                    g.FillRectangle(Brushes.Navy,4,8,2,2);
                     var regular=Session.Encode(test,false);
                     var zoom=Session.Encode(test,true);
                     using(var image=new Bitmap(new MemoryStream(regular)))
@@ -266,6 +318,15 @@ namespace Emite {
                     string segment=Array.Find(manifest.Split('\n'),x=>x.StartsWith("part"));
                     Check(manifest.Contains("#EXTM3U") && segment!=null && Get(url+segment.Trim())[0]==0x47,
                           "Live MPEG-TS over HTTP");
+                    string receiver=session.ReceiverUrl;
+                    session.ReplaceInvitation(false);
+                    Check(Revoked(url+"video.m3u8") && Revoked(url+segment.Trim()) && Revoked(url+"hls.min.js"),
+                          "Expired audience cannot fetch playlists, segments or scripts");
+                    Check(Revoked(receiver) && Revoked(receiver+"frame") && Get(receiver+"video.m3u8").Length>0 &&
+                          Get(receiver+segment.Trim())[0]==0x47,"Receiver keeps media but cannot open the viewer");
+                    session.ReplaceInvitation(true);
+                    Check(receiver==session.ReceiverUrl && Get(session.Url+"video.m3u8").Length>0 &&
+                          Revoked(url+"frame"),"Fresh browser URL leaves receiver route unchanged");
                     session.Dispose();
                     bool ended=false;
                     try {Get(url);} catch(WebException) {ended=true;}

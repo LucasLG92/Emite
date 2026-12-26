@@ -6,6 +6,8 @@
 
 ### In development on main
 
+- **QR access** (`Ctrl + Shift + L`) enlarges the invitation. **Renew link** replaces the QR and invalidates the old link. **Close access** disconnects browser viewers while keeping a connected display active. Use **Create new link** to invite another group. Previously delivered video may still play briefly. Use Privacy before displaying sensitive content.
+- **Still slides** that require resizing or zoom can reuse the last JPEG. Emite checks the complete image before skipping conversion. Moving content automatically returns to normal processing.
 - **Exercise timer** (`Ctrl + Shift + T`) displays a countdown of 1–90 minutes in place of your screen. The encoded stream stays muted. When time runs out, press **Show** to resume. **End timer** returns to the privacy card. Allow for playback delay on receivers. Windows still routes Miracast audio independently.
 - **Share by link with audio** starts the encoder when the first player requests video. After 30 seconds without media requests, Emite releases the encoder and audio input. The same invitation works again while the session is open. The next viewer may wait a few seconds. A browser can keep requesting video in the background.
 - **Eco mode** limits capture to 5 fps for slides and text. Toggle it before or during a presentation with the button, or press `Ctrl + Shift + E` while presenting. Both modes reduce the capture rate on still images. The rate next to the timer measures successful captures on your PC. Receiver playback may differ.
@@ -43,6 +45,8 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ### En desarrollo en main
 
+- **Acceso QR** (`Ctrl + Mayús + L`) amplía la invitación. **Renovar enlace** sustituye el QR e invalida el enlace anterior. **Cerrar acceso** desconecta a los espectadores web y mantiene la proyección en la pantalla conectada. Usa **Crear enlace nuevo** para invitar a otro grupo. El vídeo ya enviado puede seguir reproduciéndose unos segundos. Activa Privacidad antes de abrir información sensible.
+- **Diapositivas estáticas**. Si hay que reducir la imagen o aplicar zoom, Emite comprueba todos los píxeles antes de reutilizar el último JPEG. Al detectar movimiento vuelve al procesamiento normal.
 - **Temporizador de ejercicio** (`Ctrl + Mayús + T`) muestra una cuenta atrás de 1 a 90 minutos en lugar de la pantalla y silencia el audio de la emisión. Al terminar, pulsa **Mostrar** para reanudar. **Quitar temporizador** vuelve a la tarjeta de privacidad. Puede haber unos segundos de retraso en los receptores. Windows sigue gestionando el sonido de Miracast por separado.
 - **Compartir por enlace con audio** inicia el codificador cuando el primer reproductor solicita vídeo. Tras 30 segundos sin solicitudes multimedia, Emite libera el codificador y la captura de audio. El enlace sigue funcionando mientras la sesión esté abierta. Al volver, el vídeo puede tardar unos segundos en arrancar. Una pestaña en segundo plano puede seguir solicitando vídeo.
 - **Modo Eco** limita la captura a 5 fps para diapositivas y texto. Usa el botón antes o durante la presentación, o pulsa `Ctrl + Mayús + E` mientras emites. Ambos modos reducen la frecuencia si la imagen no cambia. La cifra junto al temporizador indica las capturas por segundo en tu PC. La reproducción en el receptor puede variar.

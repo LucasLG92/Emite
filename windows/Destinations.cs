@@ -205,6 +205,7 @@ namespace Emite {
                 case Keys.E:button=ecoLive;break;
                 case Keys.A:button=mute;break;
                 case Keys.T:button=timerButton;break;
+                case Keys.L:button=access;break;
                 default:return;
             }
             if(button==mini && compact!=null) compact.Close();
@@ -291,7 +292,7 @@ namespace Emite {
             if(previous==state) return;
             previous=state;
             switch(state) {
-                case "":details.Text=T("Scan the QR code or copy the link.","Escanea el QR o copia el enlace.");break;
+                case "":Render();break;
                 case "STARTING": details.Text=T("Preparing video…","Preparando vídeo…");break;
                 case "READY": details.Text=mode==1 || mode==2?
                     T("Video ready. Waiting for the receiver…","Vídeo listo. Esperando al receptor…"):T("Web video ready","Vídeo web listo");break;

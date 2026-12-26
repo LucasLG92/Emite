@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const script = require('node:fs').readFileSync(__dirname + '/../../data/lan/player.js', 'utf8');
 
-function player() {
+function player(Hls) {
     const timers = new Map();
     const events = {};
     const video = {
@@ -25,7 +25,7 @@ function player() {
     const controls = {querySelector: key => fields[key]};
     const document = {baseURI:'http://localhost/test/', querySelector: key => ({video, '#controls':controls})[key]};
     vm.runInNewContext(script, {
-        document, window:{}, location:{hash:''}, URL,
+        document, window:{Hls}, location:{hash:''}, URL,
         setTimeout(fn, delay) { timers.set(fn, delay); return fn; },
         clearTimeout(fn) { timers.delete(fn); }
     });
@@ -37,6 +37,19 @@ function player() {
         fn();
     }};
 }
+
+test('the Linux live player requests eviction of played segments', () => {
+    let options;
+    player(class {
+        static Events = {ERROR:'error'};
+        static isSupported() { return true; }
+        constructor(settings) { options = settings; }
+        on() {}
+        loadSource() {}
+        attachMedia() {}
+    });
+    assert.equal(options.backBufferLength, 12);
+});
 
 test('releasing an ended stream clears the picture and allows a new connection', () => {
     const {events, video, controls, button, timers} = player();

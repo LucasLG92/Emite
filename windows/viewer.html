@@ -75,7 +75,7 @@ function start(id) {
 function connect() {
   const id = ++generation;
   if (window.Hls && Hls.isSupported()) {
-    hls = new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,maxBufferLength:6});
+    hls = new Hls({liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,maxBufferLength:6,backBufferLength:12});
     hls.on(Hls.Events.ERROR, (_, error) => { if (error.fatal) recover(id); });
     hls.loadSource('video.m3u8');
     if (generation === id) hls.attachMedia(video);
