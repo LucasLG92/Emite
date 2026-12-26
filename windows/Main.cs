@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -77,7 +78,8 @@ namespace Emite {
         readonly Timer clock=new Timer { Interval=100 };
         readonly Panel home=new Panel(),live=new Panel();
         readonly PictureBox qr=new PictureBox();
-        Tile access,zoneButton,keys;
+        Tile access,zoneButton,keys,lightChoice,darkChoice;
+        internal string appearanceFile;
         Label hint,inviteTitle,audioState,tipTitle;
         readonly ToolTip help=new ToolTip();
         int zoomZone=Viewport.Center;
@@ -115,8 +117,41 @@ namespace Emite {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if(args.Contains("--test")) return Tests.Run();
-            Application.Run(new MainWindow());
+            string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Emite","appearance.txt");
+            Theme.Apply(ReadAppearance(file));
+            Application.Run(new MainWindow {appearanceFile=file});
             return 0;
+        }
+
+        internal static bool ReadAppearance(string path) {
+            try {return File.Exists(path) && File.ReadAllText(path).Trim()=="light";}
+            catch(IOException) {return false;}
+            catch(UnauthorizedAccessException) {return false;}
+        }
+
+        void SetAppearance(bool light) {
+            if(Theme.Light==light) return;
+            Color previousSide=Theme.Side;
+            Theme.Apply(light);
+            BackColor=home.BackColor=live.BackColor=Theme.Ink;
+            foreach(Control root in new Control[]{this,home,live}) {
+                foreach(Control item in root.Controls) {
+                    if(item is PictureBox || item is Panel) continue;
+                    item.BackColor=item.BackColor==previousSide?Theme.Side:Theme.Ink;
+                    if(item is Label) item.ForeColor=item.Font.Bold?Theme.Text:Theme.Muted;
+                }
+            }
+            devices.ForeColor=Theme.Muted;
+            Render();
+            Invalidate(true);
+            if(appearanceFile==null) return;
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(appearanceFile));
+                File.WriteAllText(appearanceFile,light?"light":"dark");
+            } catch(Exception e) {
+                if(!(e is IOException || e is UnauthorizedAccessException)) throw;
+                MessageBox.Show(this,T("The theme changed, but couldn't be saved.","El tema ha cambiado, pero no se ha podido guardar."),"Emite");
+            }
         }
 
         public MainWindow() {
@@ -129,8 +164,10 @@ namespace Emite {
             BackColor=Theme.Ink;
             DoubleBuffered=true;
             Theme.Drag(this,this);
-            var brand=Theme.Label(this,64,6,110,38,"Emite",19,true);
+            var brand=Theme.Label(this,62,6,76,38,"Emite",19,true);
             Theme.Drag(this,brand);
+            lightChoice=new Tile(this,145,9,38,32,"","light",delegate {SetAppearance(true);});
+            darkChoice=new Tile(this,186,9,38,32,"","dark",delegate {SetAppearance(false);});
             settings=new Tile(this,650,7,111,36,"\uE713","plain",Settings);
             keys=new Tile(this,521,7,121,36,"\uE765","plain",ShowKeys);
             keys.Anchor=AnchorStyles.Top|AnchorStyles.Right;
@@ -165,11 +202,11 @@ namespace Emite {
             }
             manual=new Tile(home,12,353,153,41,"\uE710","link",delegate {Receiver(mode==2?2:1,false);});
             manual.BackColor=Theme.Side;
-            window=new Tile(home,326,58,231,132,"\uE8A7","choice",delegate {full=false;Render();});
-            screen=new Tile(home,569,58,231,132,"\uE7F4","choice",delegate {full=true;Render();});
-            hint=Theme.Label(home,360,198,431,53,"",14);
-            audio=new Tile(home,326,261,474,64,"\uE767","switch",delegate {sound=!sound;Render();});
-            ecoChoice=new Tile(home,326,335,474,64,"\uE945","switch",ToggleEco);
+            window=new Tile(home,326,58,474,66,"\uE8A7","choice",delegate {full=false;Render();});
+            screen=new Tile(home,326,132,474,66,"\uE7F4","choice",delegate {full=true;Render();});
+            hint=Theme.Label(home,326,365,474,42,"",14);
+            audio=new Tile(home,326,220,474,64,"\uE767","switch",delegate {sound=!sound;Render();});
+            ecoChoice=new Tile(home,326,292,474,64,"\uE945","switch",ToggleEco);
             summary=Theme.Label(this,36,511,544,25,"",15,true);
             description=Theme.Label(this,36,536,544,24,"",14);
             start=new Tile(this,625,514,219,46,"\uE72A","primary",Toggle);
@@ -233,21 +270,20 @@ namespace Emite {
 
         void DrawHome(object sender,PaintEventArgs e) {
             var g=e.Graphics;
-            Theme.Box(g,new Rectangle(0,0,298,410),16,Theme.Side,Theme.Line);
+            Theme.Box(g,new Rectangle(0,0,298,410),11,Theme.Side,Theme.Line);
             using(var pen=new Pen(Theme.Line)) g.DrawLine(pen,17,345,281,345);
             for(int i=0;i<2;i++) {
                 var rect=new Rectangle(i==0?16:326,17,27,27);
-                Theme.Box(g,rect,13,Theme.Chosen);
+                Theme.Box(g,rect,7,Theme.Chosen);
                 Theme.Draw(g,(i+1).ToString(),rect,Theme.Accent,15,true,true);
             }
-            Theme.Box(g,new Rectangle(326,198,474,53),10,hint.BackColor);
-            Theme.Draw(g,full||sound?"\uE7BA":"\uE72E",new Rectangle(329,198,30,53),hint.ForeColor,16,false,true,true);
+            using(var pen=new Pen(Theme.Line)) g.DrawLine(pen,327,209,798,209);
         }
 
         void BuildLive() {
             live.Paint+=delegate(object sender,PaintEventArgs e) {
                 var g=e.Graphics;
-                Theme.Box(g,new Rectangle(0,0,298,410),16,Theme.Side,Theme.Line);
+                Theme.Box(g,new Rectangle(0,0,298,410),11,Theme.Side,Theme.Line);
                 using(var pen=new Pen(Theme.Line)) g.DrawLine(pen,326,109,800,109);
                 using(var dot=new SolidBrush(status.ForeColor)) g.FillEllipse(dot,328,20,12,12);
             };
@@ -363,6 +399,10 @@ namespace Emite {
             bool active=session!=null;
             live.Visible=active;home.Visible=!active;
             settings.Visible=settings.Enabled=!active;
+            lightChoice.Set(T("Light Obsidian","Obsidian claro"),"",Theme.Light);
+            darkChoice.Set(T("Dark Obsidian","Obsidian oscuro"),"",!Theme.Light);
+            help.SetToolTip(lightChoice,lightChoice.Text);
+            help.SetToolTip(darkChoice,darkChoice.Text);
             keys.Set(T("Shortcuts","Atajos"));
             help.SetToolTip(keys,T("Keyboard shortcuts · F1","Atajos de teclado · F1"));
             mini.Visible=mini.Enabled=active;
@@ -383,34 +423,28 @@ namespace Emite {
             mute.Set(locked?T("Audio paused","Audio en pausa"):
                 muted?T("Unmute stream","Activar sonido"):T("Mute stream","Silenciar emisión"),"",muted || locked);
             if(locked) mute.Glyph="\uE74F";
-            ecoChoice.Set(T("Eco mode","Modo Eco"),T("Up to 5 fps for slides and text","Hasta 5 fps para diapositivas y texto"),eco);
+            ecoChoice.Set(T("Eco mode","Modo Eco"),T("Slides and text · Up to 5 fps","Diapositivas y texto · Hasta 5 fps"),eco);
             settings.Set(T("Settings","Ajustes"));
             first.Text=T("Destination","Destino");
             second.Text=T("What to share","Qué compartir");
             devices.Text=T("Receivers","Receptores");
             destinations[0].Set(T("Share by link","Compartir por enlace"),T("QR code for the local network","Código QR para la red local"),mode==0);
-            destinations[1].Set("Google Cast",mode==1?targetName:T("Find a receiver","Buscar un receptor"),mode==1);
-            destinations[2].Set("AirPlay",mode==2?targetName:T("Classic video","Vídeo clásico"),mode==2);
+            destinations[1].Set("Google Cast",mode==1?targetName:T("Chromecast or TV","Chromecast o televisor"),mode==1);
+            destinations[2].Set("AirPlay",mode==2?targetName:T("Apple TV or compatible TV","Apple TV o televisor"),mode==2);
             destinations[3].Set("Miracast",mode==3?targetName:T("Wireless display","Pantalla inalámbrica"),mode==3);
             manual.Set(T("Add by IP","Añadir por IP"));
-            window.Set(T("One window","Una ventana"),T("Only the window you choose","Solo la ventana elegida"),!full);
-            screen.Set(T("Full screen","Pantalla completa"),T("Everything on this display","Todo lo que ves en el monitor"),full);
-            hint.Text=full && sound?T("Notifications and audio from all apps will be shared.",
-                "Se compartirán las notificaciones y el sonido de todas las aplicaciones."):
-                full?T("Notifications will be visible. Consider turning on Do Not Disturb.",
-                "Se verán las notificaciones. Activa No molestar si lo necesitas."):
-                sound?T("Other apps can still be heard, even if they’re not visible.",
-                "También se oirán las aplicaciones que no estés mostrando."):
-                T("Choose a window next. Other windows stay private.",
-                "Elige la ventana en el siguiente paso. Las demás quedarán fuera.");
-            if(mode==3) hint.Text=T("Windows manages Miracast audio separately. The switch only affects the link.",
-                "Windows controla el audio de Miracast. El interruptor solo afecta al enlace.");
+            window.Set(T("One window","Una ventana"),T("Keep other windows private","Las demás ventanas quedan fuera"),!full);
+            screen.Set(T("Full screen","Pantalla completa"),T("Includes notifications","Incluye las notificaciones"),full);
+            // Keep routine guidance inside each row. Reserve the note for exceptions.
+            hint.Text=full?T("Notifications will be visible. Turn on Do Not Disturb if needed.",
+                "Para ocultar las notificaciones, activa No molestar."):
+                sound?T("Other apps can be heard even when hidden.","También se oirán las aplicaciones que no estés mostrando."):"";
+            if(mode==3) hint.Text=T("Windows manages Miracast audio separately.","Windows controla el audio de Miracast por separado.");
             if(local!=null && IPAddress.IsLoopback(local) && mode==0)
-                hint.Text=T("Only this PC can open the link. Choose a local network in Settings.",
-                    "Solo este PC podrá abrir el enlace. Elige una red local en Ajustes.");
-            bool caution=full || sound || mode==3 || (local!=null && IPAddress.IsLoopback(local));
-            hint.ForeColor=caution?Theme.Amber:Theme.Accent;
-            hint.BackColor=caution?Theme.Caution:Theme.Chosen;
+                hint.Text=T("Only this PC can open the link. Choose a network in Settings.",
+                    "Solo este PC podrá abrir el enlace. Elige otra red en Ajustes.");
+            hint.Visible=hint.Text.Length>0;
+            hint.ForeColor=Theme.Muted;
             if(!active) home.Invalidate();
             audio.Set(T("System audio","Audio del sistema"),mode==3?
                 T("Only affects the web link","Solo para el enlace web"):
@@ -438,7 +472,7 @@ namespace Emite {
             if(clock.Interval!=interval) clock.Interval=interval;
             zoom.Set(large?"Zoom 1×":"Zoom 2×","",large);
             freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
-            privacy.Style=hidden?"primary":"protect";
+            privacy.Style=hidden?"primary":"";
             privacy.Set(hidden?T("Show","Mostrar"):T("Privacy","Privacidad"),"",hidden);
             change.Set(full?T("Change screen","Cambiar de pantalla"):T("Change window","Cambiar de ventana"));
             change.Enabled=countdown==null;
@@ -462,7 +496,7 @@ namespace Emite {
                 mode==0 && !session.IsOpen?T("Link closed","Enlace cerrado"):
                 standby?T("Waiting for viewers","Esperando espectadores"):
                 missing?T("Waiting for source","Esperando la fuente"):T("Sharing","Emitiendo");
-            status.ForeColor=locked?Theme.Amber:standby || missing?Theme.Muted:Theme.Accent;
+            status.ForeColor=locked?Theme.Text:standby || missing?Theme.Muted:Theme.Accent;
             live.Invalidate();
             string area=large && !hidden?"2×  ·  "+ZoneName(zoomZone)+"   /   ":"";
             liveSource.Text=area+(source==null?SourceName:source.ToString());
@@ -471,7 +505,7 @@ namespace Emite {
                 !session.IsOpen?T("Web access closed","Acceso web cerrado"):
                 standby?T("Invite viewers","Invita al alumnado"):
                 T("Sharing safely","Comparte con seguridad");
-            tipTitle.ForeColor=locked?Theme.Amber:Theme.Text;
+            tipTitle.ForeColor=Theme.Text;
             instructions.Text=stalled?T("Capture timed out. Restore the source or choose another one. Press Show when ready.",
                 "La captura tardó demasiado. Recupera la fuente o elige otra. Pulsa Mostrar cuando estés listo."):
                 hidden?T("Buffered audio and video may still play briefly. Check the source above, then press Show to resume.",

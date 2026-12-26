@@ -24,7 +24,9 @@ Proyecta una ventana y deja tus notas en el portátil. El alumnado puede escanea
 
 ## Novedades en `main` · Windows y Arch Linux
 
-**Elige qué verá el alumnado.** Emite empieza con un enlace local y una sola ventana seleccionada. Revisa el aviso de audio y notificaciones y pulsa **Elegir ventana** o **Elegir pantalla**. En ventanas estrechas de Arch Linux, **Revisar fuente** muestra las opciones antes de capturar. En Windows, **F1** abre los atajos. Durante la emisión, **Privacidad** oculta la imagen y **Congelar** mantiene visible el último fotograma.
+**Obsidian claro y oscuro.** Usa el sol o la luna junto a Emite para cambiar de tema. Emite recuerda tu elección. En Windows, pulsa **Elegir ventana**, escribe parte del título, selecciona el resultado y pulsa **Compartir**. Al actualizar la lista o cambiar la búsqueda se borra la selección.
+
+**Elige qué verá el alumnado.** Emite empieza con un enlace local y una sola ventana seleccionada. Al compartir toda la pantalla se ven las notificaciones. Comprueba el audio y pulsa **Elegir ventana** o **Elegir pantalla**. En ventanas estrechas de Arch Linux, **Revisar fuente** muestra las opciones antes de capturar. En Windows, **F1** abre los atajos. Durante la emisión, **Privacidad** oculta la imagen y **Congelar** mantiene visible el último fotograma.
 
 **Amplía cualquiera de las nueve zonas** con la cuadrícula junto a Zoom. Con Emite en primer plano, usa `Ctrl + Mayús + flechas` para desplazarte y `Ctrl + Mayús + Inicio` para volver al centro. El zoom cambia el encuadre. Para ocultar contenido sensible usa **Privacidad**.
 

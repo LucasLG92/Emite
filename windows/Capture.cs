@@ -107,10 +107,10 @@ namespace Emite {
             return sources;
         }
 
-        internal static Capture ForTestWindow(IntPtr window) {
+        internal static Capture ForTestWindow(IntPtr window,string title="") {
             uint pid;
             GetWindowThreadProcessId(window, out pid);
-            return new Capture {handle=window, process=pid};
+            return new Capture {handle=window, process=pid, label=title};
         }
 
         public byte[] Read(bool zoom,SlideCache cache=null,int zone=Viewport.Center) {

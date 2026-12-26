@@ -6,7 +6,8 @@
 
 ### In development on main
 
-- **Choose window** or **Choose screen** opens the picker. Select the exact source to enable **Share**. Refreshing clears the selection. **F1** opens the shortcut guide.
+- Use the sun and moon next to Emite to switch between light and dark Obsidian, even during a session. The choice is saved on this PC.
+- **Choose window** or **Choose screen** opens the picker. For windows, type part of the title to filter. Press ↓ to select the first match. Changing the query clears your selection. Select the exact source to enable **Share**. Refreshing clears the selection. **F1** opens the shortcut guide.
 - **Privacy** hides your screen. **Freeze** holds the last frame. Both pause stream audio and preserve your mute preference. Windows manages Miracast sound separately.
 
 - **Zoom area** opens a 3 × 3 grid. Choose a tile to magnify that area. The highlighted square shows your current position. In the main window or Mini, use `Ctrl + Shift + arrows` to move, `Ctrl + Shift + Home` to center and `Ctrl + Shift + Z` to toggle zoom. Freeze and Privacy lock the area. A new source starts at 1×.
@@ -54,7 +55,8 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ### En desarrollo en main
 
-- **Elegir ventana** o **Elegir pantalla** abre el selector. Selecciona la fuente exacta para habilitar **Compartir**. Al actualizar la lista se borra la selección. **F1** abre la guía de atajos.
+- Usa el sol y la luna junto a Emite para elegir Obsidian claro u oscuro, incluso durante la emisión. El tema se guarda en este equipo.
+- **Elegir ventana** o **Elegir pantalla** abre el selector. Para buscar una ventana, escribe parte del título y pulsa ↓ para seleccionar el primer resultado. Cambiar la búsqueda borra la selección. Selecciona la fuente exacta para habilitar **Compartir**. Al actualizar la lista se borra la selección. **F1** abre la guía de atajos.
 - **Privacidad** oculta la pantalla. **Congelar** mantiene la última imagen. Las dos opciones pausan el audio de la emisión y conservan tu ajuste de silencio. Windows gestiona por separado el sonido de Miracast.
 
 - **Zona de zoom** abre una cuadrícula de 3 × 3. Elige la zona que quieres ampliar. El cuadrado iluminado indica la posición actual. En la ventana principal o en Mini usa `Ctrl + Mayús + flechas` para moverte, `Ctrl + Mayús + Inicio` para centrar y `Ctrl + Mayús + Z` para activar o desactivar el zoom. Congelar y Privacidad bloquean el encuadre. Una fuente nueva empieza a 1×.

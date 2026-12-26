@@ -24,7 +24,9 @@ Show one window on the classroom display while keeping your notes on your laptop
 
 ## New on `main` · Windows and Arch Linux
 
-**Choose what people can see.** Emite starts with a local link and one window selected. Check the audio and notification notice, then choose a window or screen. On narrow Arch Linux windows, **Revisar fuente** brings the choices into view before capture. On Windows, press **F1** for shortcuts. During a session, **Privacy** hides the picture and **Freeze** keeps the last frame visible.
+**Obsidian, light or dark.** Use the sun or moon beside Emite to switch themes. Emite remembers your choice. On Windows, type part of a title in **Choose window**, then select a result and press **Share**. Refreshing or editing the search clears the selection.
+
+**Choose what people can see.** Emite starts with a local link and one window selected. Check the audio switch and choose a window or screen. Sharing a whole screen includes notifications. On narrow Arch Linux windows, **Revisar fuente** brings the choices into view before capture. On Windows, press **F1** for shortcuts. During a session, **Privacy** hides the picture and **Freeze** keeps the last frame visible.
 
 **Zoom into any of nine areas** with the grid next to Zoom. With Emite in focus, press `Ctrl + Shift + arrows` to move and `Ctrl + Shift + Home` to recenter. Zoom changes what viewers see. It does not hide the rest of the source securely. Use **Privacy** for private content.
 

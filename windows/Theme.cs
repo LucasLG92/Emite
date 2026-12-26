@@ -6,11 +6,26 @@ using System.Runtime.InteropServices;
 
 namespace Emite {
     static class Theme {
-        public static readonly Color Ink=Color.FromArgb(17,26,32), Card=Color.FromArgb(27,42,50),
-            Side=Color.FromArgb(24,38,45), Line=Color.FromArgb(53,71,79), Text=Color.FromArgb(240,247,247),
-            Muted=Color.FromArgb(180,198,206), Dim=Color.FromArgb(35,52,61), Chosen=Color.FromArgb(25,61,59),
-            Accent=Color.FromArgb(130,238,211), Amber=Color.FromArgb(255,205,137), Caution=Color.FromArgb(56,44,32),
-            Red=Color.FromArgb(255,161,155), Danger=Color.FromArgb(69,39,43);
+        // Match the Antigravity Obsidian window, view and selection surfaces.
+        public static bool Light {get; private set;}
+        public static Color Ink,Card,Side,Line,Text,Muted,Dim,Chosen,Accent,Red,Danger,Track;
+        static Theme() {Apply(false);}
+        static Color Gray(int value) {return Color.FromArgb(value,value,value);}
+        public static void Apply(bool light) {
+            Light=light;
+            Ink=Gray(light?250:23);
+            Side=Gray(light?255:28);
+            Card=Gray(light?255:34);
+            Line=Gray(light?215:53);
+            Text=Gray(light?25:230);
+            Muted=Gray(light?86:184);
+            Dim=Gray(light?237:46);
+            Chosen=Gray(light?232:55);
+            Accent=Gray(light?32:230);
+            Track=Gray(light?165:82);
+            Red=light?Color.FromArgb(153,35,35):Color.FromArgb(255,154,149);
+            Danger=light?Color.FromArgb(253,232,232):Color.FromArgb(59,42,42);
+        }
         public static void Mark(Graphics g,int x,int y) {
             g.SmoothingMode=SmoothingMode.AntiAlias;
             using(var pen=new Pen(Accent,2.4f)) {
@@ -88,7 +103,7 @@ namespace Emite {
             AccessibleName=title;
             AccessibleDescription=sub;
             if(Style=="switch") AccessibleRole=AccessibleRole.CheckButton;
-            else if(Style=="choice") AccessibleRole=AccessibleRole.RadioButton;
+            else if(Style=="choice" || Style=="light" || Style=="dark") AccessibleRole=AccessibleRole.RadioButton;
             Invalidate();
         }
         protected override void OnMouseEnter(EventArgs e) {hover=true;Invalidate();base.OnMouseEnter(e);}
@@ -100,79 +115,72 @@ namespace Emite {
             readonly Tile tile;
             internal TileAccessibility(Tile tile):base(tile) {this.tile=tile;}
             public override AccessibleStates State {
-                get {return base.State | (tile.Selected && (tile.Style=="switch" || tile.Style=="choice")?
+                get {return base.State | (tile.Selected && (tile.Style=="switch" || tile.Style=="choice" || tile.Style=="light" || tile.Style=="dark")?
                     AccessibleStates.Checked:AccessibleStates.None);}
             }
             public override void DoDefaultAction() {tile.PerformClick();}
         }
 
-        // Two line illustrations show the difference between selecting a
-        // window and sharing the whole desktop, even without reading the label.
-        void DrawSource(Graphics g) {
-            bool desktop=Glyph=="\uE7F4";
-            Color color=Selected?Theme.Accent:Theme.Muted;
-            var frame=new Rectangle(16,16,65,41);
-            if(!desktop) {
-                Theme.Box(g,new Rectangle(26,13,56,35),5,BackColor,Theme.Muted);
-                frame=new Rectangle(16,21,56,36);
-            }
-            Theme.Box(g,frame,5,Theme.Ink,color);
-            using(var pen=new Pen(color,1.8f)) {
-                if(desktop) {
-                    g.DrawLine(pen,48,57,48,62);
-                    g.DrawLine(pen,38,63,58,63);
-                    Theme.Box(g,new Rectangle(22,22,32,28),3,Theme.Dim,color);
-                    Theme.Box(g,new Rectangle(58,22,17,13),2,Theme.Dim);
-                    Theme.Box(g,new Rectangle(58,38,17,12),2,Theme.Dim);
+        void DrawAppearance(Graphics g,Color color) {
+            int x=Width/2,y=Height/2;
+            using(var pen=new Pen(color,1.55f)) {
+                if(Style=="light") {
+                    g.DrawEllipse(pen,x-4,y-4,8,8);
+                    for(int i=0;i<8;i++) {
+                        double angle=i*Math.PI/4;
+                        float dx=(float)Math.Sin(angle),dy=(float)Math.Cos(angle);
+                        g.DrawLine(pen,x+6*dx,y+6*dy,x+9*dx,y+9*dy);
+                    }
                 } else {
-                    g.DrawLine(pen,17,30,70,30);
-                    g.DrawLine(pen,23,26,29,26);
-                    g.DrawLine(pen,24,39,49,39);
-                    g.DrawLine(pen,24,45,57,45);
+                    using(var path=new GraphicsPath()) {
+                        path.AddArc(x-8,y-8,16,16,9,253);
+                        path.AddBezier(x-1,y-8,x-5,y-2,x+2,y+5,x+8,y+1);
+                        path.CloseFigure();
+                        g.DrawPath(pen,path);
+                    }
                 }
             }
-            Theme.Box(g,new Rectangle(Width-37,15,21,21),10,Selected?Theme.Accent:Theme.Ink,color);
-            if(Selected) Theme.Draw(g,"\uE73E",new Rectangle(Width-37,15,21,21),Theme.Ink,12,true,true,true);
-            Theme.Draw(g,Text,new Rectangle(16,70,Width-28,24),Theme.Text,16,true);
-            Theme.Draw(g,Sub,new Rectangle(16,95,Width-28,23),Theme.Muted,13);
         }
         protected override void OnPaint(PaintEventArgs e) {
             var g=e.Graphics;
             g.Clear(BackColor);
             bool row=Style=="row", choice=Style=="choice", toggle=Style=="switch";
-            bool primary=Style=="primary" || Style=="accent", stop=Style=="stop", circle=Style=="circle";
-            var fg=primary?Theme.Ink:stop?Theme.Red:Style=="protect"?Theme.Amber:
+            bool appearance=Style=="light" || Style=="dark";
+            bool primary=Style=="primary" || Style=="accent" || (appearance && Selected), stop=Style=="stop", circle=Style=="circle";
+            var fg=primary?Theme.Ink:stop?Theme.Red:
                 Selected || Style=="link"?Theme.Accent:Theme.Text;
-            var fill=primary?Theme.Accent:stop?Theme.Danger:Style=="protect"?Theme.Caution:
+            var fill=primary?Theme.Accent:stop?Theme.Danger:
                 Selected && !toggle?Theme.Chosen:row||Style=="plain"||Style=="link"?BackColor:
                 choice||toggle?Theme.Card:Theme.Dim;
             if(!Enabled) {fg=Theme.Muted;fill=Theme.Card;}
-            else if(hover) fill=primary?Color.FromArgb(165,250,231):ControlPaint.Light(fill,0.12f);
+            else if(hover) fill=Theme.Light?ControlPaint.Dark(fill,0.04f):ControlPaint.Light(fill,0.07f);
             Color? stroke=choice||toggle?Theme.Line:(Color?)null;
-            if(Selected && Enabled && (row || choice)) stroke=Theme.Accent;
+            if(Selected && Enabled && choice) stroke=Theme.Muted;
             if(Focused && ShowFocusCues) stroke=Theme.Text;
-            Theme.Box(g,ClientRectangle,circle?Height/2-1:11,fill,stroke);
+            Theme.Box(g,ClientRectangle,circle?Height/2-1:8,fill,stroke);
             if(Focused && ShowFocusCues)
                 using(var pen=new Pen(primary?Theme.Ink:Theme.Text,1.5f)) g.DrawRectangle(pen,5,5,Width-11,Height-11);
-            if(GridZone.HasValue) {
+            if(appearance) DrawAppearance(g,fg);
+            else if(GridZone.HasValue) {
                 for(int i=0;i<9;i++) {
                     var color=!Enabled?Color.DimGray:GridZone==i?Theme.Accent:GridZone<0?Theme.Text:Color.Gray;
                     Theme.Box(g,new Rectangle(Width/2-10+(i%3)*7,Height/2-10+(i/3)*7,6,6),1,color);
                 }
-            } else if(choice) {
-                DrawSource(g);
-            } else if(row||toggle) {
+            } else if(row||toggle||choice) {
                 int offset=row?56:50;
-                if(row) Theme.Box(g,new Rectangle(11,Height/2-17,34,34),9,Selected?Theme.Accent:Theme.Dim);
+                if(row) {
+                    if(Selected) using(var pen=new Pen(Theme.Text,3)) g.DrawLine(pen,2,12,2,Height-12);
+                    Theme.Box(g,new Rectangle(11,Height/2-17,34,34),7,Selected?Theme.Card:Theme.Dim);
+                }
                 Theme.Draw(g,Glyph,new Rectangle(row?11:8,0,34,Height),
-                    row && Selected?Theme.Ink:Selected?Theme.Accent:Theme.Muted,18,false,true,true);
+                    Selected?Theme.Accent:Theme.Muted,18,false,true,true);
                 int max=Width-offset-(toggle?66:34);
                 Theme.Draw(g,Text,new Rectangle(offset,Height/2-22,max,23),Theme.Text,15,true);
                 Theme.Draw(g,Sub,new Rectangle(offset,Height/2+1,max,21),Theme.Muted,13);
                 if(toggle) {
-                    Theme.Box(g,new Rectangle(Width-60,Height/2-12,44,25),12,Selected?Theme.Accent:Color.FromArgb(73,93,102));
-                    Theme.Box(g,new Rectangle(Width-(Selected?38:57),Height/2-9,19,19),9,Selected?Theme.Ink:Theme.Text);
-                } else Theme.Draw(g,Selected?"\uE73E":"\uE76C",new Rectangle(Width-30,0,21,Height),fg,13,false,true,true);
+                    Theme.Box(g,new Rectangle(Width-60,Height/2-12,44,25),12,Selected?Theme.Accent:Theme.Track);
+                    Theme.Box(g,new Rectangle(Width-(Selected?38:57),Height/2-9,19,19),9,Selected?Theme.Ink:Color.White);
+                } else if(row || Selected) Theme.Draw(g,Selected?"\uE73E":"\uE76C",new Rectangle(Width-30,0,21,Height),fg,13,false,true,true);
             } else {
                 int icon=Glyph.Length==0?0:Text.Length==0?Width:25;
                 int left=0;

@@ -23,7 +23,7 @@ namespace Emite {
         }
 
         public byte[] Picture(int left,bool es) {
-            var accent=left<=30?Color.FromArgb(255,196,126):Color.FromArgb(123,239,212);
+            var accent=left<=30?Theme.Red:Theme.Text;
             using(var image=new Bitmap(960,540))
             using(var g=Graphics.FromImage(image))
             using(var center=new StringFormat {Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
@@ -31,13 +31,13 @@ namespace Emite {
             using(var title=Theme.Font(40,true))
             using(var digits=Theme.Font(160,true))
             using(var brush=new SolidBrush(accent)) {
-                g.Clear(Color.FromArgb(16,31,34));
+                g.Clear(Theme.Ink);
                 g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
                 g.DrawString("Emite",brand,brush,480,65,center);
                 string heading=left==0?(es?"Tiempo terminado":"Time’s up"):(es?"Tiempo de trabajo":"Work time");
-                g.DrawString(heading,title,Brushes.White,480,155,center);
+                using(var text=new SolidBrush(Theme.Text)) g.DrawString(heading,title,text,480,155,center);
                 g.DrawString(Format(left),digits,brush,480,293,center);
-                Theme.Box(g,new Rectangle(140,442,680,16),7,Color.FromArgb(45,76,80));
+                Theme.Box(g,new Rectangle(140,442,680,16),7,Theme.Line);
                 if(left>0) Theme.Box(g,new Rectangle(140,442,Math.Max(16,680*left/duration),16),7,accent);
                 return Session.Encode(image,false);
             }

@@ -3855,7 +3855,7 @@ make_source_workspace (NdWindow *self)
   gtk_box_append (GTK_BOX (workspace), source_kind);
 
   gtk_box_append (GTK_BOX (workspace), sharing_option (&self->audio, "Audio del sistema",
-                  "Se oirán todas las aplicaciones", "audio-volume-high-symbolic"));
+                  "Incluye el sonido de todas las aplicaciones", "audio-volume-high-symbolic"));
 
   self->browser_option = student_option (&self->browser_switch);
   gtk_box_append (GTK_BOX (workspace), self->browser_option);

@@ -22,6 +22,40 @@ namespace Emite {
             check(start.Text=="Elegir ventana" && window.AccessibleRole==AccessibleRole.RadioButton &&
                   window.AccessibilityObject.State.HasFlag(AccessibleStates.Checked) &&
                   !audio.AccessibilityObject.State.HasFlag(AccessibleStates.Checked),"Accessible source choice and next step");
+            appearanceFile=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"),"appearance.txt");
+            try {
+                lightChoice.PerformClick();
+                check(Theme.Light && ReadAppearance(appearanceFile) && lightChoice.Selected &&
+                      BackColor.R>245 && Theme.Text.R<40 && window.Selected,"Light Obsidian persists without changing source");
+                darkChoice.PerformClick();
+                check(!ReadAppearance(appearanceFile) && darkChoice.AccessibilityObject.State.HasFlag(AccessibleStates.Checked) &&
+                      BackColor.R==23 && first.BackColor.R==28 && Theme.Text.R==230,"Restore original Obsidian surfaces");
+            } finally {
+                if(File.Exists(appearanceFile)) File.Delete(appearanceFile);
+                if(Directory.Exists(Path.GetDirectoryName(appearanceFile))) Directory.Delete(Path.GetDirectoryName(appearanceFile));
+                appearanceFile=null;
+            }
+            int reads=0;
+            BeginInvoke(new Action(delegate {
+                var sheet=Application.OpenForms.OfType<Sheet>().Single();
+                var search=sheet.Controls.OfType<TextBox>().Single();
+                var list=sheet.Controls.OfType<ListBox>().Single();
+                var confirm=(Button)sheet.AcceptButton;
+                search.Text="  CLASE ";
+                check(list.Items.Count==1 && list.SelectedIndex<0 && !confirm.Enabled,"Filter by title without selecting");
+                list.SelectedIndex=0;
+                search.Text="otra";
+                check(list.Items.Count==0 && !confirm.Enabled && sheet.Controls.OfType<Label>().Any(x=>x.Text.Contains("Sin resultados")),
+                      "Filtering clears stale consent and explains empty results");
+                search.Clear();
+                check(list.Items.Count==2 && !confirm.Enabled && reads==1,"Search reuses the window snapshot");
+                sheet.Close();
+            }));
+            check(!PickSourceFrom(delegate {
+                reads++;
+                return new[]{Emite.Capture.ForTestWindow(Handle,"Clase de música"),
+                             Emite.Capture.ForTestWindow(Handle,"Apuntes")};
+            }),"Cancelling a search leaves capture off");
             ecoChoice.PerformClick();
             check(eco && ecoChoice.Selected && description.Text.Contains("Eco"),"Eco in setup summary");
             screen.PerformClick();
@@ -36,7 +70,7 @@ namespace Emite {
             settings.PerformClick();
             check(!es && audio.Selected && screen.Selected && description.Text.StartsWith("Full screen · With audio"),
                   "Switch language without losing choices");
-            check(start.Text=="Choose screen" && hint.Text.Contains("Notifications") &&
+            check(start.Text=="Choose screen" && screen.Sub.Contains("notifications") &&
                   audio.AccessibilityObject.State.HasFlag(AccessibleStates.Checked),"Desktop and audio warning");
             BeginInvoke(new Action(delegate {
                 var sheet=Application.OpenForms.OfType<Sheet>().Single();
@@ -77,6 +111,11 @@ namespace Emite {
                 check(resources.Visible && meter.Read(0,session.WorkerHandle).Contains("RAM ") &&
                       meter.Read(1000,session.WorkerHandle).Contains("%"),"CPU and memory in live view");
                 check(!home.Visible && live.Visible && start.Text=="Stop sharing","Session controls");
+                var originalSession=session;
+                lightChoice.PerformClick();
+                check(Theme.Light && session==originalSession && live.Visible && qr.BackColor==Color.White &&
+                      resources.BackColor==Theme.Side && sound,"Switch live theme without changing the session");
+                darkChoice.PerformClick();
                 Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.E));
                 check(!eco && !ecoLive.Selected,"Change Eco without restarting");
                 Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.A));

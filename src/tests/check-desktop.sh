@@ -3,6 +3,8 @@
 set -euo pipefail
 test "${EMITE_TEST_MODE:-}" = 1
 mkdir -p desktop-check
+export XDG_CONFIG_HOME="$(mktemp -d)"
+settings="$XDG_CONFIG_HOME/emite/aula.ini"
 packaging/arch/src/build/src/emite > desktop-check/ui.log 2>&1 &
 app=$!
 trap 'kill "$app" 2>/dev/null || true' EXIT
@@ -17,9 +19,11 @@ snapshot setup
 xdotool mousemove --window "$window" 128 28 click 1
 snapshot light
 grep -q 'Appearance: light' desktop-check/ui.log
+grep -qx 'dark=false' "$settings"
 xdotool mousemove --window "$window" 163 28 click 1
 snapshot dark
 grep -q 'Appearance: dark' desktop-check/ui.log
+grep -qx 'dark=true' "$settings"
 xdotool windowsize "$window" 460 700
 snapshot compact
 xdotool mousemove --window "$window" 235 648 click 1
@@ -39,6 +43,11 @@ snapshot privacy
 grep -q 'Privacy activated' desktop-check/ui.log
 xdotool windowsize "$window" 460 700
 snapshot narrow-privacy
+xdotool windowsize "$window" 920 630
+sleep 1
+xdotool mousemove --window "$window" 128 28 click 1
+snapshot light-privacy
+grep -qx 'dark=false' "$settings"
 if grep -E 'CRITICAL|Theme parser error|assertion .*failed' desktop-check/ui.log; then
   exit 1
 fi

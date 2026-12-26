@@ -20,9 +20,6 @@
 
 .emite-brand-icon {
   padding: 8px;
-  border-radius: 9px;
-  background: var(--accent-bg-color);
-  color: var(--accent-fg-color);
 }
 
 .emite-wordmark { font-size: 1.18em; font-weight: 760; }
@@ -38,7 +35,7 @@
   border: 1px solid var(--emite-line);
   border-radius: 11px;
 }
-.emite-step { min-width: 26px; min-height: 26px; font-weight: 800; border-radius: 50%; background: var(--emite-selection); color: var(--accent-color); }
+.emite-step { min-width: 26px; min-height: 26px; font-weight: 800; }
 .emite-window .subtitle { opacity: 1; color: var(--emite-muted); }
 .emite-start-panel .emite-muted { font-size: 0.93em; }
 .emite-sidebar separator { background: var(--emite-line); }
@@ -63,7 +60,6 @@
   background: alpha(currentColor, 0.08);
   color: var(--emite-muted);
 }
-.emite-chosen .emite-row-icon { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 
 .emite-empty { padding: 12px; }
 
@@ -75,10 +71,10 @@
   box-shadow: inset 0 0 0 1px var(--emite-line);
 }
 .emite-source-kind button:hover { background: alpha(currentColor, 0.07); }
-.emite-source-kind button:checked { background: var(--emite-selection); box-shadow: inset 0 0 0 2px var(--accent-color); }
+.emite-source-kind button:checked { background: var(--emite-selection); box-shadow: inset 0 0 0 1px var(--emite-muted); }
 .emite-source-kind .emite-muted { font-size: 0.92em; font-weight: 400; }
 .emite-source-icon { color: var(--emite-muted); }
-.emite-source-check { opacity: 0; }
+.emite-source-check { opacity: 0; font-size: 1.15em; }
 .emite-source-kind button:checked .emite-source-icon,
 .emite-source-kind button:checked .emite-source-check {
   color: var(--emite-highlight);
@@ -191,7 +187,6 @@
   --emite-muted: #565656;
   --emite-selection: #e8e8e8;
 }
-.emite-window { --emite-highlight: var(--accent-color); }
 .emite-window .emite-sidebar, .emite-window .emite-panel { background: var(--view-bg-color); }
 .emite-brand-icon, .emite-step, .emite-chosen .emite-row-icon {
   background: var(--emite-selection);
@@ -217,8 +212,6 @@
 }
 .emite-window switch:checked { background: var(--accent-bg-color); }
 .emite-window switch:checked slider { background: var(--accent-fg-color); }
-.emite-source-kind button:checked { box-shadow: inset 0 0 0 1px var(--emite-muted); }
-.emite-source-check { font-size: 1.15em; }
 .emite-session-panel {
   background: var(--card-bg-color);
   padding: 18px;

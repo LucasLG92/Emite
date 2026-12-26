@@ -49,25 +49,47 @@ namespace Emite {
         }
 
         bool PickSource() {
+            return PickSourceFrom(delegate {return Emite.Capture.Sources(T("Screen","Pantalla"));});
+        }
+
+        bool PickSourceFrom(Func<IEnumerable<Capture>> readSources) {
             var current=session;
             bool switching=current!=null;
-            using(var sheet=new Sheet(full?T("Select a screen","Elige una pantalla"):T("Select a window","Elige una ventana"),430)) {
+            using(var sheet=new Sheet(full?T("Select a screen","Elige una pantalla"):T("Select a window","Elige una ventana"),full?430:476)) {
                 var info=Theme.Label(sheet,20,46,450,60,"",14);
-                var list=sheet.List(110,240);
+                TextBox search=null;
+                if(!full) {
+                    var label=T("Search","Buscar");
+                    Theme.Label(sheet,20,110,66,32,label,14,true);
+                    search=new TextBox {Bounds=new Rectangle(90,112,380,30),Font=Theme.Font(16),
+                        BackColor=Theme.Card,ForeColor=Theme.Text,BorderStyle=BorderStyle.FixedSingle,
+                        AccessibleName=T("Search by window title","Buscar por título de ventana")};
+                    sheet.Controls.Add(search);
+                    sheet.Shown+=delegate {search.Focus();};
+                }
+                var list=sheet.List(full?110:156,240);
                 var accept=sheet.Accept(switching?T("Select","Elegir"):T("Share","Compartir"),delegate {
                     if(list.SelectedIndex<0) return;
                     sheet.DialogResult=DialogResult.OK;
                 });
                 list.SelectedIndexChanged+=delegate {accept.Enabled=list.SelectedIndex>=0;};
-                Action refresh=delegate {
-                    list.Items.Clear();
-                    foreach(var item in Emite.Capture.Sources(T("Screen","Pantalla")))
-                        if(item.IsMonitor==full && !(mode==3 && item.IsDisplay(target))) list.Items.Add(item);
-                    // Never let Enter approve the first open window by accident.
-                    list.SelectedIndex=-1;
-                    accept.Enabled=list.SelectedIndex>=0;
-                    info.Text=list.Items.Count==0?T("No available sources. Open or restore a window and refresh.",
+                // Filter the existing snapshot. Never enumerate the desktop on every keystroke.
+                Capture[] available=null;
+                Action filter=delegate {
+                    string query=search==null?"":search.Text.Trim();
+                    list.BeginUpdate();
+                    try {
+                        list.Items.Clear();
+                        foreach(var item in available)
+                            if(query.Length==0 || item.ToString().IndexOf(query,StringComparison.CurrentCultureIgnoreCase)>=0)
+                                list.Items.Add(item);
+                        list.SelectedIndex=-1;
+                        accept.Enabled=false;
+                    } finally {list.EndUpdate();}
+                    info.Text=available.Length==0?T("No available sources. Open or restore a window and refresh.",
                         "No hay fuentes disponibles. Abre o restaura una ventana y pulsa Actualizar."):
+                        list.Items.Count==0?T("No matches. Try another title or clear the search.",
+                        "Sin resultados. Prueba otro título o borra la búsqueda."):
                         switching?T("Privacy is on. Choose a source, then press Show in Emite. Cancelling keeps the previous source private.",
                         "Privacidad activada. Elige la fuente y pulsa Mostrar en Emite. Si cancelas, la fuente anterior seguirá oculta."):
                         full?T("Everything on this screen will be visible, including notifications and the QR code.",
@@ -75,9 +97,24 @@ namespace Emite {
                         T("Only the selected window will be shown. Keep it open during sharing.",
                         "Solo se verá la ventana seleccionada. Mantenla abierta durante la emisión.");
                 };
+                Action refresh=delegate {
+                    available=readSources().Where(item=>item.IsMonitor==full &&
+                        !(mode==3 && item.IsDisplay(target))).ToArray();
+                    filter();
+                };
+                if(search!=null) {
+                    search.TextChanged+=delegate {filter();};
+                    search.KeyDown+=delegate(object sender,KeyEventArgs e) {
+                        if(e.KeyCode==Keys.Down && list.Items.Count>0) {
+                            list.Focus();
+                            list.SelectedIndex=0;
+                            e.SuppressKeyPress=true;
+                        }
+                    };
+                }
                 list.AccessibleName=sheet.Text;
                 list.DoubleClick+=delegate {accept.PerformClick();};
-                new Tile(sheet,20,370,145,41,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
+                new Tile(sheet,20,sheet.Height-60,145,41,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
                 refresh();
                 if(sheet.ShowDialog(this)!=DialogResult.OK || current!=session) return false;
                 source=(Capture)list.SelectedItem;
