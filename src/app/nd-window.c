@@ -196,7 +196,8 @@ struct _NdWindow
   GtkListBoxRow *destination;
   GtkListBoxRow *invite_destination;
   GtkLabel *destination_label;
-  GtkLabel *source_summary;
+  GtkLabel *source_summary, *source_hint, *session_audio;
+  AdwButtonContent *begin_content;
   GtkToggleButton *window_source;
   GtkWidget *source_workspace;
   GtkButton *begin_button;
@@ -619,6 +620,16 @@ refresh_controls (NdWindow *self)
   gboolean active = session_live (self);
   gboolean supported = privacy_supported (self);
   const char *text = self->frozen ? "Ocultar" : self->paused ? "Reanudar" : "Privacidad";
+  if (self->paused)
+    gtk_widget_add_css_class (self->session_panel, "protected");
+  else
+    gtk_widget_remove_css_class (self->session_panel, "protected");
+  gtk_label_set_text (self->session_audio, !active ? "—" : self->paused ? "Silenciado" :
+                      gtk_switch_get_active (self->audio) ? "Solicitado" : "Desactivado");
+  if (self->paused)
+    gtk_widget_add_css_class (self->pause_button, "suggested-action");
+  else
+    gtk_widget_remove_css_class (self->pause_button, "suggested-action");
   update_view_buttons (self, self->zoom_button, self->region_button, self->hold_button, supported);
   gtk_widget_set_visible (self->pause_button, supported);
   gtk_widget_set_visible (self->mini_button, active);
@@ -3652,7 +3663,7 @@ static GtkWidget *
 make_destination_sidebar (NdWindow *self)
 {
   GtkWidget *sidebar = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
-  gtk_widget_set_size_request (sidebar, 252, -1);
+  gtk_widget_set_size_request (sidebar, 270, -1);
   gtk_widget_add_css_class (sidebar, "emite-sidebar");
   gtk_box_append (GTK_BOX (sidebar), step_heading ("1", "Destino"));
 
@@ -3704,23 +3715,25 @@ make_source_option (const char *title, const char *description, const char *icon
   gtk_accessible_update_property (GTK_ACCESSIBLE (option),
                                   GTK_ACCESSIBLE_PROPERTY_LABEL, title,
                                   GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, description, -1);
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   GtkWidget *symbol = gtk_image_new_from_icon_name (icon);
-  gtk_image_set_pixel_size (GTK_IMAGE (symbol), 22);
+  gtk_image_set_pixel_size (GTK_IMAGE (symbol), 30);
+  gtk_widget_set_hexpand (symbol, TRUE);
+  gtk_widget_set_halign (symbol, GTK_ALIGN_START);
   gtk_widget_add_css_class (symbol, "emite-source-icon");
   gtk_box_append (GTK_BOX (row), symbol);
 
-  GtkWidget *labels = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-  gtk_widget_set_hexpand (labels, TRUE);
-  gtk_widget_set_valign (labels, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (labels), left_label (title, "emite-target"));
-  gtk_box_append (GTK_BOX (labels), left_label (description, "emite-muted"));
-  gtk_box_append (GTK_BOX (row), labels);
-
   GtkWidget *check = gtk_image_new_from_icon_name ("emblem-ok-symbolic");
   gtk_widget_add_css_class (check, "emite-source-check");
+  gtk_widget_set_valign (check, GTK_ALIGN_START);
   gtk_box_append (GTK_BOX (row), check);
-  gtk_button_set_child (GTK_BUTTON (option), row);
+  gtk_box_append (GTK_BOX (card), row);
+  GtkWidget *labels = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
+  gtk_box_append (GTK_BOX (labels), left_label (title, "emite-target"));
+  gtk_box_append (GTK_BOX (labels), left_label (description, "emite-muted"));
+  gtk_box_append (GTK_BOX (card), labels);
+  gtk_button_set_child (GTK_BUTTON (option), card);
   return option;
 }
 
@@ -3759,6 +3772,18 @@ update_source_summary (GObject *object, GParamSpec *spec, NdWindow *self)
   gboolean invite = self->destination != self->invite_destination && gtk_switch_get_active (self->browser_switch);
   g_autofree char *summary = g_strdup_printf ("%s · %s%s", source, audio, invite ? " · Acceso por QR" : "");
   gtk_label_set_text (self->source_summary, summary);
+  gboolean full = gtk_toggle_button_get_active (self->screen_source);
+  gboolean sound = gtk_switch_get_active (self->audio);
+  adw_button_content_set_label (self->begin_content, full ? "Elegir pantalla" : "Elegir ventana");
+  gtk_label_set_text (self->source_hint, full && sound ?
+    "Se compartirán las notificaciones y el sonido de todas las aplicaciones." :
+    full ? "Se verán las notificaciones. Activa No molestar si lo necesitas." :
+    sound ? "También se oirán las aplicaciones que no estés mostrando." :
+    "Elige la ventana en el siguiente paso. Las demás quedarán fuera.");
+  if (full || sound)
+    gtk_widget_add_css_class (GTK_WIDGET (self->source_hint), "caution");
+  else
+    gtk_widget_remove_css_class (GTK_WIDGET (self->source_hint), "caution");
 }
 
 static void
@@ -3777,18 +3802,20 @@ live_invitation_changed (GtkSwitch *toggle, GParamSpec *spec, NdWindow *self)
 }
 
 static GtkWidget *
-make_source_workspace (NdWindow *self)
+make_source_workspace (NdWindow *self, AdwBreakpoint *compact)
 {
-  GtkWidget *workspace = gtk_box_new (GTK_ORIENTATION_VERTICAL, 18);
+  GtkWidget *workspace = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
   gtk_widget_add_css_class (workspace, "emite-workspace");
   gtk_widget_set_hexpand (workspace, TRUE);
   gtk_box_append (GTK_BOX (workspace), step_heading ("2", "Qué compartir"));
 
-  GtkWidget *source_kind = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
+  GtkWidget *source_kind = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+  gtk_box_set_homogeneous (GTK_BOX (source_kind), TRUE);
+  adw_breakpoint_add_setters (compact, G_OBJECT (source_kind), "orientation", GTK_ORIENTATION_VERTICAL, NULL);
   gtk_widget_add_css_class (source_kind, "emite-source-kind");
-  GtkToggleButton *window = make_source_option ("Una ventana", "Solo se verá la ventana que elijas",
+  GtkToggleButton *window = make_source_option ("Una ventana", "Solo la ventana elegida",
                                                 "window-new-symbolic");
-  self->screen_source = make_source_option ("Pantalla completa", "También se verán las notificaciones",
+  self->screen_source = make_source_option ("Pantalla completa", "Todo lo que ves en el monitor",
                                             "video-display-symbolic");
   self->window_source = window;
   gtk_toggle_button_set_group (self->screen_source, window);
@@ -3796,6 +3823,8 @@ make_source_workspace (NdWindow *self)
   gtk_box_append (GTK_BOX (source_kind), GTK_WIDGET (window));
   gtk_box_append (GTK_BOX (source_kind), GTK_WIDGET (self->screen_source));
   gtk_box_append (GTK_BOX (workspace), source_kind);
+  self->source_hint = GTK_LABEL (left_label ("", "emite-hint"));
+  gtk_box_append (GTK_BOX (workspace), GTK_WIDGET (self->source_hint));
 
   gtk_box_append (GTK_BOX (workspace), sharing_option (&self->audio, "Audio del sistema",
                   "Incluye el sonido de todas las aplicaciones", "audio-volume-high-symbolic"));
@@ -3830,12 +3859,12 @@ make_start_panel (NdWindow *self, AdwBreakpoint *compact)
   g_signal_connect_object (self->screen_source, "notify::active", G_CALLBACK (update_source_summary), self, 0);
   g_signal_connect_object (self->audio, "notify::active", G_CALLBACK (update_source_summary), self, 0);
   g_signal_connect_object (self->browser_switch, "notify::active", G_CALLBACK (update_source_summary), self, 0);
-  update_source_summary (NULL, NULL, self);
   gtk_box_append (GTK_BOX (actions), target);
   self->begin_button = GTK_BUTTON (gtk_button_new ());
   AdwButtonContent *begin_content = ADW_BUTTON_CONTENT (adw_button_content_new ());
-  adw_button_content_set_icon_name (begin_content, "media-playback-start-symbolic");
-  adw_button_content_set_label (begin_content, "Empezar a compartir");
+  self->begin_content = begin_content;
+  adw_button_content_set_icon_name (begin_content, "go-next-symbolic");
+  update_source_summary (NULL, NULL, self);
   gtk_button_set_child (self->begin_button, GTK_WIDGET (begin_content));
   gtk_widget_add_css_class (GTK_WIDGET (self->begin_button), "emite-primary");
   gtk_widget_set_sensitive (GTK_WIDGET (self->begin_button), FALSE);
@@ -3852,13 +3881,14 @@ make_discovery_page (NdWindow *self, AdwBreakpoint *compact)
   GtkWidget *columns = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   GtkWidget *sidebar = make_destination_sidebar (self);
   gtk_box_append (GTK_BOX (columns), sidebar);
-  self->source_workspace = make_source_workspace (self);
+  self->source_workspace = make_source_workspace (self, compact);
   gtk_box_append (GTK_BOX (columns), self->source_workspace);
   stack_columns_when_narrow (compact, columns, sidebar);
   gtk_box_append (GTK_BOX (content), columns);
   GtkWidget *page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append (GTK_BOX (page), scroll);
   gtk_box_append (GTK_BOX (page), make_start_panel (self, compact));
+  set_destination (self, self->invite_destination);
   return page;
 }
 
@@ -4260,6 +4290,8 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   gtk_box_append (GTK_BOX (session_details), session_detail ("Destino", &self->session_target));
   gtk_box_append (GTK_BOX (session_details), session_detail ("Fuente", &self->session_source));
   gtk_box_append (GTK_BOX (session_details), session_detail ("Conexión", &self->session_protocol));
+  gtk_box_append (GTK_BOX (session_details), session_detail ("Audio", &self->session_audio));
+  adw_breakpoint_add_setters (compact, G_OBJECT (session_details), "orientation", GTK_ORIENTATION_VERTICAL, NULL);
   gtk_box_append (GTK_BOX (self->session_panel), session_details);
   gtk_box_append (GTK_BOX (content), self->session_panel);
 
@@ -4329,6 +4361,7 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   g_signal_connect (self->mini_button, "clicked", G_CALLBACK (mini_clicked), self);
   gtk_box_append (GTK_BOX (session_controls), self->mini_button);
   self->pause_button = gtk_button_new_with_label ("Pausar");
+  gtk_widget_add_css_class (self->pause_button, "emite-privacy");
   gtk_widget_set_tooltip_text (self->pause_button, "Ocultar imagen y silenciar audio · Ctrl+Mayús+P");
   g_signal_connect (self->pause_button, "clicked", G_CALLBACK (privacy_clicked), self);
   gtk_box_append (GTK_BOX (session_controls), self->pause_button);
@@ -4437,7 +4470,7 @@ gnome_nd_window_init (NdWindow *self)
   if (bus)
     self->tray = nd_tray_new (bus, tray_action, self);
   gtk_window_set_title (GTK_WINDOW (self), "Emite");
-  gtk_window_set_default_size (GTK_WINDOW (self), 882, 582);
+  gtk_window_set_default_size (GTK_WINDOW (self), 920, 630);
   gtk_widget_set_size_request (GTK_WIDGET (self), 360, 400);
   g_autoptr(GtkCssProvider) css = gtk_css_provider_new ();
   gtk_css_provider_load_from_resource (css, "/local/emite/emite.css");
@@ -4460,7 +4493,7 @@ gnome_nd_window_init (NdWindow *self)
   self->stack = GTK_STACK (gtk_stack_new ());
   gtk_stack_set_transition_type (self->stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
   adw_toolbar_view_set_content (layout, GTK_WIDGET (self->stack));
-  AdwBreakpoint *compact = adw_breakpoint_new (adw_breakpoint_condition_parse ("max-width: 660px"));
+  AdwBreakpoint *compact = adw_breakpoint_new (adw_breakpoint_condition_parse ("max-width: 745px"));
   gtk_stack_add_named (self->stack, make_discovery_page (self, compact), "discovery");
   self->compact = compact;
   g_signal_connect_object (compact, "apply", G_CALLBACK (compact_layout_applied), self, 0);

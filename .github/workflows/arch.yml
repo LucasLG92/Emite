@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Install build tools
         run: |
-          pacman -Syu --noconfirm --needed git base-devel glib2-devel meson ninja go rust libfdk-aac qrencode avahi gtk4 libadwaita libnm networkmanager json-glib libportal-gtk4 libsoup3 protobuf-c gstreamer gst-rtsp-server gst-plugins-base xdg-desktop-portal desktop-file-utils python-gobject gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav noto-fonts
+          pacman -Syu --noconfirm --needed git base-devel glib2-devel meson ninja go rust libfdk-aac qrencode avahi gtk4 libadwaita libnm networkmanager json-glib libportal-gtk4 libsoup3 protobuf-c gstreamer gst-rtsp-server gst-plugins-base xdg-desktop-portal desktop-file-utils python-gobject gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav noto-fonts xorg-server-xvfb xorg-xauth xdotool imagemagick dbus adwaita-icon-theme
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -38,6 +38,18 @@ jobs:
             grep -Fx "usr/share/polkit-1/actions/local.emite.$action.policy" helper-files
           done
           sha256sum *.pkg.tar.zst > SHA256SUMS
+      - name: Check desktop layout with synthetic devices
+        shell: bash
+        run: |
+          runuser -u builder -- env HOME=/home/builder EMITE_TEST_MODE=1 GSK_RENDERER=cairo \
+            GDK_BACKEND=x11 GTK_A11Y=none ADW_DEBUG_COLOR_SCHEME=prefer-dark \
+            dbus-run-session -- xvfb-run -a bash src/tests/check-desktop.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arch-desktop
+          path: desktop-check/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
