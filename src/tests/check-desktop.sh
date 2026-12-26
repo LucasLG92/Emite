@@ -48,6 +48,6 @@ sleep 1
 xdotool mousemove --window "$window" 128 28 click 1
 snapshot light-privacy
 grep -qx 'dark=false' "$settings"
-if grep -E 'CRITICAL|Theme parser error|assertion .*failed' desktop-check/ui.log; then
+if grep -E 'CRITICAL|Theme parser error|assertion .*failed|Failed to load icon|Icon .* not present' desktop-check/ui.log; then
   exit 1
 fi

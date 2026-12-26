@@ -11,5 +11,12 @@
   </gresource>
   <gresource prefix="/local/emite">
     <file>emite.css</file>
+    <file alias="icons/scalable/actions/emite-moon-symbolic.svg">icons/obsidian/emite-moon-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emite-sun-symbolic.svg">icons/obsidian/emite-sun-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emite-link-symbolic.svg">icons/obsidian/emite-link-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emite-window-symbolic.svg">icons/obsidian/emite-window-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emite-display-symbolic.svg">icons/obsidian/emite-display-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emite-cast-symbolic.svg">icons/obsidian/emite-cast-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emite-mini-symbolic.svg">icons/obsidian/emite-mini-symbolic.svg</file>
   </gresource>
 </gresources>

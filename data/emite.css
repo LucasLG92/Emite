@@ -19,7 +19,7 @@
 }
 
 .emite-brand-icon {
-  padding: 8px;
+  padding: 7px;
 }
 
 .emite-wordmark { font-size: 1.18em; font-weight: 760; }
@@ -141,6 +141,7 @@
 .emite-compact .emite-footer-content { padding: 8px 10px; }
 .emite-compact .emite-footer button:not(.emite-primary) { padding: 2px 8px; }
 .emite-window .emite-primary { padding: 5px 22px; }
+.emite-window .emite-themes button:focus-visible,
 .emite-window .emite-list > row:focus-visible,
 .emite-window .emite-source-kind button:focus-visible,
 .emite-window .emite-primary:focus-visible {

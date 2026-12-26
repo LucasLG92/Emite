@@ -612,7 +612,8 @@ update_view_buttons (NdWindow *self, GtkWidget *zoom, GtkMenuButton *menu, GtkWi
   gtk_button_set_label (GTK_BUTTON (zoom), self->zoom_region ? "Volver a 1×" : "Zoom 2×");
   gtk_button_set_label (GTK_BUTTON (hold), self->frozen ? "Reanudar" : "Congelar");
   gtk_widget_set_tooltip_text (zoom, "Ampliar el centro o volver al tamaño normal · Clic central o Ctrl+Mayús+Z");
-  gtk_widget_set_tooltip_text (hold, "Dejar la última imagen fija y silenciar el audio · Ctrl+Mayús+F");
+  gtk_widget_set_tooltip_text (hold, self->frozen ? "Volver al directo · Ctrl+Mayús+F" :
+                               "Dejar la última imagen fija y silenciar el audio · Ctrl+Mayús+F");
 }
 
 static void
@@ -637,6 +638,9 @@ refresh_controls (NdWindow *self)
   gtk_widget_set_visible (self->mini_button, active);
   gtk_widget_set_sensitive (self->pause_button, !self->changing);
   gtk_button_set_label (GTK_BUTTON (self->pause_button), text);
+  gtk_widget_set_tooltip_text (self->pause_button, self->paused && !self->frozen ?
+                               "Volver a mostrar la fuente · Ctrl+Mayús+P" :
+                               "Ocultar imagen y silenciar audio · Ctrl+Mayús+P");
   gtk_widget_set_sensitive (GTK_WIDGET (self->project_button), !self->paused);
   gtk_widget_set_sensitive (self->live_browser_option, !self->changing);
   gtk_widget_set_visible (self->change_button, supported && self->live_source && self->stream && !self->lan_share &&
@@ -1425,19 +1429,19 @@ update_stream_state (NdWindow *self)
     case ND_SINK_STATE_WAIT_SOCKET:
       if (protocol == ND_SINK_PROTOCOL_CC)
         {
-          show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Conectando por Google Cast", name);
+          show_status (self, SESSION_CONNECTING, "emite-display-symbolic", "Conectando por Google Cast", name);
           break;
         }
       G_GNUC_FALLTHROUGH;
     case ND_SINK_STATE_WAIT_STREAMING:
       if (protocol == ND_SINK_PROTOCOL_CC && !self->timeout)
         self->timeout = g_timeout_add_seconds (CONNECT_TIMEOUT_SECONDS, connection_timed_out, self);
-      show_status (self, SESSION_CONNECTING, "video-display-symbolic",
+      show_status (self, SESSION_CONNECTING, "emite-display-symbolic",
                    "Esperando al dispositivo", name);
       break;
     case ND_SINK_STATE_STREAMING:
       clear_timeout (self);
-      show_status (self, SESSION_STREAMING, "video-display-symbolic", "Enviando vídeo", NULL);
+      show_status (self, SESSION_STREAMING, "emite-display-symbolic", "Enviando vídeo", NULL);
       start_browser_share (self);
       break;
     case ND_SINK_STATE_ERROR:
@@ -1962,7 +1966,7 @@ show_invitation (NdWindow *self)
   gtk_widget_set_sensitive (GTK_WIDGET (self->lan_allow), TRUE);
   gtk_button_set_label (self->lan_allow, "Permitir acceso en esta red");
   if (self->lan_requested && !self->chrome_cast)
-    show_status (self, SESSION_INVITING, "insert-link-symbolic", "Invitación activa",
+    show_status (self, SESSION_INVITING, "emite-link-symbolic", "Invitación activa",
                  "Escanea el QR o abre el enlace en un equipo de la misma red.");
   else
     gtk_widget_set_visible (self->lan_links, TRUE);
@@ -2091,7 +2095,7 @@ start_lan_share (NdWindow *self, ScreenSource *source)
   nd_lan_share_enable_projection (self->cast_preview);
   g_signal_connect_object (self->cast_preview, "failed", G_CALLBACK (lan_failed), self, 0);
   g_object_set (self->provider, "discover", FALSE, NULL);
-  show_status (self, SESSION_CONNECTING, "insert-link-symbolic", "Preparando el vídeo para Chrome", NULL);
+  show_status (self, SESSION_CONNECTING, "emite-link-symbolic", "Preparando el vídeo para Chrome", NULL);
   self->lan_deadline = g_get_monotonic_time () + 20 * G_TIME_SPAN_SECOND;
   self->lan_ready_id = g_timeout_add (250, lan_wait_for_video, self);
 }
@@ -2163,7 +2167,7 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (SessionChild, session_child_free)
 static void
 show_cast_preview (NdWindow *self)
 {
-  show_status (self, SESSION_INVITING, "video-display-symbolic", "El vídeo está listo en este equipo",
+  show_status (self, SESSION_INVITING, "emite-display-symbolic", "El vídeo está listo en este equipo",
                "Abre el vídeo en Chrome, pulsa Reproducir y selecciona Enviar pestaña.");
 }
 
@@ -2191,7 +2195,7 @@ cast_tab_read (GObject *object, GAsyncResult *result, gpointer data)
   if (g_strcmp0 (line, "CAST_STARTED") == 0)
     {
       g_object_set_data (G_OBJECT (child->process), "emite-route-started", GINT_TO_POINTER (TRUE));
-      show_status (self, SESSION_STREAMING, "video-display-symbolic", "Duplicando en Chrome", NULL);
+      show_status (self, SESSION_STREAMING, "emite-display-symbolic", "Duplicando en Chrome", NULL);
       g_data_input_stream_read_line_async (input, G_PRIORITY_DEFAULT, self->request, cast_tab_read,
                                            g_steal_pointer (&child));
       return;
@@ -2233,7 +2237,7 @@ start_cast_tab (NdWindow *self)
       show_cast_preview (self);
       return;
     }
-  show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Iniciando la duplicación en Chrome",
+  show_status (self, SESSION_CONNECTING, "emite-display-symbolic", "Iniciando la duplicación en Chrome",
                "Espera mientras Chrome conecta la pestaña de vídeo con el receptor.");
   g_autoptr(GDataInputStream) input = g_data_input_stream_new (g_subprocess_get_stdout_pipe (self->cast_tab));
   g_data_input_stream_read_line_async (input, G_PRIORITY_DEFAULT, self->request, cast_tab_read,
@@ -2617,7 +2621,7 @@ airplay_read (GObject *object, GAsyncResult *result, gpointer data)
         }
     }
   else if (g_str_equal (line, "EMITE_STREAMING"))
-    show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Esperando el primer vídeo de AirPlay", NULL);
+    show_status (self, SESSION_CONNECTING, "emite-display-symbolic", "Esperando el primer vídeo de AirPlay", NULL);
   else if (g_str_has_prefix (line, "EMITE_STATS "))
     {
       guint fps, kbps, width, height;
@@ -2634,7 +2638,7 @@ airplay_read (GObject *object, GAsyncResult *result, gpointer data)
             {
               clear_timeout (self);
               self->airplay_streaming = TRUE;
-              show_status (self, SESSION_STREAMING, "video-display-symbolic", "Enviando vídeo", NULL);
+              show_status (self, SESSION_STREAMING, "emite-display-symbolic", "Enviando vídeo", NULL);
               start_browser_share (self);
             }
         }
@@ -2740,7 +2744,7 @@ launch_airplay (NdWindow *self)
     }
 
   self->timeout = g_timeout_add_seconds (CONNECT_TIMEOUT_SECONDS, connection_timed_out, self);
-  show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Conectando por AirPlay",
+  show_status (self, SESSION_CONNECTING, "emite-display-symbolic", "Conectando por AirPlay",
                "Si el televisor muestra un código, introdúcelo aquí.");
   g_autoptr(GDataInputStream) input = g_data_input_stream_new (g_subprocess_get_stdout_pipe (self->airplay));
   g_data_input_stream_read_line_async (input, G_PRIORITY_DEFAULT, self->request, airplay_read,
@@ -2791,7 +2795,7 @@ airplay_video_tick (gpointer data)
   if (!self->airplay_streaming && self->video_playing && delivered)
     {
       self->airplay_streaming = TRUE;
-      show_status (self, SESSION_STREAMING, "video-display-symbolic", "Reproduciendo en la pantalla", NULL);
+      show_status (self, SESSION_STREAMING, "emite-display-symbolic", "Reproduciendo en la pantalla", NULL);
       start_browser_share (self);
     }
   if (now < (self->airplay_streaming ? last + 25 * G_TIME_SPAN_SECOND : self->video_deadline))
@@ -2815,7 +2819,7 @@ static void
 start_video_player (NdWindow *self)
 {
   self->video_deadline = g_get_monotonic_time () + 25 * G_TIME_SPAN_SECOND;
-  show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Preparando el vídeo en directo", NULL);
+  show_status (self, SESSION_CONNECTING, "emite-display-symbolic", "Preparando el vídeo en directo", NULL);
   self->video_tick = g_timeout_add (750, airplay_video_tick, self);
 }
 
@@ -3121,7 +3125,7 @@ begin_capture (NdWindow *self, gboolean compatible, gboolean chrome_cast)
       encoders_ready (G_OBJECT (self), NULL, NULL);
       return;
     }
-  show_status (self, SESSION_CONNECTING, "video-display-symbolic", "Preparando el codificador",
+  show_status (self, SESSION_CONNECTING, "emite-display-symbolic", "Preparando el codificador",
                "Comprobando la aceleración de vídeo…");
   nd_encoder_scan_async (G_OBJECT (self), g_str_equal (transport, "Miracast"),
                          nd_encoder_probe_cancellable, self->request, encoders_ready);
@@ -3295,7 +3299,7 @@ attach_favorite (NdWindow *self, GtkWidget *row, const char *kind, const char *i
 static GtkWidget *
 make_display_row (gpointer item, gpointer data)
 {
-  GtkWidget *row = action_row (NULL, NULL, "video-display-symbolic");
+  GtkWidget *row = action_row (NULL, NULL, "emite-display-symbolic");
   g_object_set_data_full (G_OBJECT (row), "emite-display", g_object_ref (item), g_object_unref);
   g_object_bind_property (item, "display-name", row, "title", G_BINDING_SYNC_CREATE);
   g_signal_connect_object (item, "notify::protocol", G_CALLBACK (sync_protocol), row, 0);
@@ -3363,7 +3367,7 @@ airplay_resolved (GaServiceResolver *resolver, AvahiIfIndex iface, GaProtocol pr
   GtkWidget *row = g_object_get_data (G_OBJECT (resolver), "emite-airplay-row");
   if (!row)
     {
-      row = action_row (target->name, "AirPlay · Red local", "video-display-symbolic");
+      row = action_row (target->name, "AirPlay · Red local", "emite-display-symbolic");
       g_object_set_data (G_OBJECT (resolver), "emite-airplay-row", row);
       attach_favorite (self, row, "airplay", target->device_id);
       gtk_list_box_append (self->airplay_list, row);
@@ -3630,7 +3634,7 @@ manual_dialog_response (AdwAlertDialog *dialog, const char *response, NdWindow *
   g_autofree char *ip = g_inet_address_to_string (address);
   g_autofree char *title = g_strdup_printf ("%s:%u", ip, port);
   GtkWidget *row = action_row (title, is_airplay ? "AirPlay · Dirección manual" : "Google Cast · Dirección manual",
-                               "video-display-symbolic");
+                               "emite-display-symbolic");
   g_object_set_data_full (G_OBJECT (row), "emite-manual-ip", g_object_ref (address), g_object_unref);
   if (is_airplay)
     {
@@ -3713,7 +3717,7 @@ make_destination_sidebar (NdWindow *self)
 
   GtkListBox *link = destination_list (self);
   self->invite_destination = GTK_LIST_BOX_ROW (
-    action_row ("Compartir por enlace", "Código QR para la red local", "insert-link-symbolic"));
+    action_row ("Compartir por enlace", "Código QR para la red local", "emite-link-symbolic"));
   gtk_list_box_append (link, GTK_WIDGET (self->invite_destination));
   gtk_box_append (GTK_BOX (sidebar), GTK_WIDGET (link));
   gtk_box_append (GTK_BOX (sidebar), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
@@ -3844,9 +3848,9 @@ make_source_workspace (NdWindow *self)
   gtk_box_set_homogeneous (GTK_BOX (source_kind), TRUE);
   gtk_widget_add_css_class (source_kind, "emite-source-kind");
   GtkToggleButton *window = make_source_option ("Una ventana", "Las demás ventanas quedan fuera",
-                                                "window-new-symbolic");
+                                                "emite-window-symbolic");
   self->screen_source = make_source_option ("Pantalla completa", "Incluye las notificaciones",
-                                            "video-display-symbolic");
+                                            "emite-display-symbolic");
   self->window_source = window;
   gtk_toggle_button_set_group (self->screen_source, window);
   gtk_toggle_button_set_active (window, TRUE);
@@ -4383,17 +4387,18 @@ make_session_page (NdWindow *self, AdwBreakpoint *compact)
   g_signal_connect (self->freeze_button, "clicked", G_CALLBACK (mark_freeze), self);
   gtk_widget_set_halign (self->freeze_button, GTK_ALIGN_START);
   gtk_box_append (GTK_BOX (content), self->freeze_button);
-  self->change_button = gtk_button_new_from_icon_name ("document-open-symbolic");
+  self->change_button = gtk_button_new_from_icon_name ("emite-window-symbolic");
   gtk_widget_set_tooltip_text (self->change_button, "Cambiar de ventana sin desconectar");
   g_signal_connect (self->change_button, "clicked", G_CALLBACK (change_window), self);
   gtk_box_append (GTK_BOX (session_controls), self->change_button);
-  self->mini_button = gtk_button_new_from_icon_name ("view-restore-symbolic");
+  self->mini_button = gtk_button_new_from_icon_name ("emite-mini-symbolic");
   gtk_widget_set_tooltip_text (self->mini_button, "Modo mini · Ctrl+Mayús+M");
+  gtk_accessible_update_property (GTK_ACCESSIBLE (self->mini_button), GTK_ACCESSIBLE_PROPERTY_LABEL, "Modo mini", -1);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (self->change_button), GTK_ACCESSIBLE_PROPERTY_LABEL, "Cambiar de ventana", -1);
   g_signal_connect (self->mini_button, "clicked", G_CALLBACK (mini_clicked), self);
   gtk_box_append (GTK_BOX (session_controls), self->mini_button);
   self->pause_button = gtk_button_new_with_label ("Pausar");
   gtk_widget_add_css_class (self->pause_button, "emite-privacy");
-  gtk_widget_set_tooltip_text (self->pause_button, "Ocultar imagen y silenciar audio · Ctrl+Mayús+P");
   g_signal_connect (self->pause_button, "clicked", G_CALLBACK (privacy_clicked), self);
   gtk_box_append (GTK_BOX (session_controls), self->pause_button);
   self->session_button = GTK_BUTTON (gtk_button_new ());
@@ -4444,7 +4449,9 @@ static GtkToggleButton *
 appearance_button (GtkWidget *box, const char *icon, const char *label, NdWindow *self)
 {
   GtkWidget *button = gtk_toggle_button_new ();
-  gtk_button_set_icon_name (GTK_BUTTON (button), icon);
+  GtkWidget *image = gtk_image_new_from_icon_name (icon);
+  gtk_image_set_pixel_size (GTK_IMAGE (image), 20);
+  gtk_button_set_child (GTK_BUTTON (button), image);
   gtk_widget_set_tooltip_text (button, label);
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, label, -1);
   gtk_box_append (GTK_BOX (box), button);
@@ -4459,8 +4466,8 @@ make_header (NdWindow *self)
   adw_header_bar_set_show_title (header, FALSE);
   gtk_widget_add_css_class (GTK_WIDGET (header), "emite-header");
   GtkWidget *brand = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 9);
-  GtkWidget *logo = gtk_image_new_from_icon_name ("video-display-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (logo), 18);
+  GtkWidget *logo = gtk_image_new_from_icon_name ("emite-cast-symbolic");
+  gtk_image_set_pixel_size (GTK_IMAGE (logo), 20);
   gtk_widget_set_valign (logo, GTK_ALIGN_CENTER);
   gtk_widget_add_css_class (logo, "emite-brand-icon");
   gtk_box_append (GTK_BOX (brand), logo);
@@ -4469,8 +4476,8 @@ make_header (NdWindow *self)
   GtkWidget *themes = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_add_css_class (themes, "emite-themes");
   gtk_widget_set_valign (themes, GTK_ALIGN_CENTER);
-  self->light_choice = appearance_button (themes, "weather-clear-symbolic", "Obsidian claro", self);
-  self->dark_choice = appearance_button (themes, "weather-clear-night-symbolic", "Obsidian oscuro", self);
+  self->light_choice = appearance_button (themes, "emite-sun-symbolic", "Obsidian claro", self);
+  self->dark_choice = appearance_button (themes, "emite-moon-symbolic", "Obsidian oscuro", self);
   gtk_toggle_button_set_group (self->dark_choice, self->light_choice);
   adw_header_bar_pack_start (header, themes);
 
@@ -4543,6 +4550,8 @@ gnome_nd_window_init (NdWindow *self)
   gtk_window_set_default_size (GTK_WINDOW (self), 920, 630);
   gtk_widget_set_size_request (GTK_WIDGET (self), 360, 400);
   g_autoptr(GtkCssProvider) css = gtk_css_provider_new ();
+  gtk_icon_theme_add_resource_path (gtk_icon_theme_get_for_display (gtk_widget_get_display (GTK_WIDGET (self))),
+                                    "/local/emite/icons");
   gtk_css_provider_load_from_resource (css, "/local/emite/emite.css");
   gtk_style_context_add_provider_for_display (gtk_widget_get_display (GTK_WIDGET (self)),
     GTK_STYLE_PROVIDER (css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
