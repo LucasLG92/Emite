@@ -49,22 +49,26 @@ namespace Emite {
         }
 
         bool PickSource() {
+            var current=session;
+            bool switching=current!=null;
             using(var sheet=new Sheet(full?T("Select a screen","Elige una pantalla"):T("Select a window","Elige una ventana"),430)) {
                 var info=Theme.Label(sheet,20,46,450,60,"",14);
                 var list=sheet.List(110,240);
-                var accept=sheet.Accept(T("Share","Compartir"),delegate {
+                var accept=sheet.Accept(switching?T("Select","Elegir"):T("Share","Compartir"),delegate {
                     if(list.SelectedIndex<0) return;
-                    source=(Capture)list.SelectedItem;
                     sheet.DialogResult=DialogResult.OK;
                 });
+                list.SelectedIndexChanged+=delegate {accept.Enabled=list.SelectedIndex>=0;};
                 Action refresh=delegate {
                     list.Items.Clear();
                     foreach(var item in Emite.Capture.Sources(T("Screen","Pantalla")))
                         if(item.IsMonitor==full && !(mode==3 && item.IsDisplay(target))) list.Items.Add(item);
-                    if(list.Items.Count>0) list.SelectedIndex=0;
-                    accept.Enabled=list.Items.Count>0;
-                    info.Text=!accept.Enabled?T("No available sources. Open or restore a window and refresh.",
+                    if(!switching && list.Items.Count>0) list.SelectedIndex=0;
+                    accept.Enabled=list.SelectedIndex>=0;
+                    info.Text=list.Items.Count==0?T("No available sources. Open or restore a window and refresh.",
                         "No hay fuentes disponibles. Abre o restaura una ventana y pulsa Actualizar."):
+                        switching?T("Privacy is on. Choose a source, then press Show in Emite. Cancelling keeps the previous source private.",
+                        "Privacidad activada. Elige la fuente y pulsa Mostrar en Emite. Si cancelas, la fuente anterior seguirá oculta."):
                         full?T("Everything on this screen will be visible, including notifications and the QR code.",
                         "Se verá todo lo que haya en la pantalla, incluidas las notificaciones y el QR."):
                         T("Only the selected window will be shown. Keep it open during sharing.",
@@ -73,7 +77,9 @@ namespace Emite {
                 list.DoubleClick+=delegate {accept.PerformClick();};
                 new Tile(sheet,20,370,145,41,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
                 refresh();
-                return sheet.ShowDialog(this)==DialogResult.OK;
+                if(sheet.ShowDialog(this)!=DialogResult.OK || current!=session) return false;
+                source=(Capture)list.SelectedItem;
+                return true;
             }
         }
 
@@ -195,6 +201,7 @@ namespace Emite {
                 case Keys.P:button=privacy;break;
                 case Keys.S:button=start;break;
                 case Keys.M:button=mini;break;
+                case Keys.W:button=change;break;
                 default:return;
             }
             if(button==mini && compact!=null) compact.Close();
@@ -205,15 +212,15 @@ namespace Emite {
         void Mini() {
             if(session==null || compact!=null) return;
             compact=new Form {Text="Emite",TopMost=true,FormBorderStyle=FormBorderStyle.None,
-                StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(604,58),BackColor=Theme.Ink,
+                StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(700,58),BackColor=Theme.Ink,
                 KeyPreview=true,AutoScaleMode=AutoScaleMode.None};
             Theme.Drag(compact,compact);
             miniStatus=Theme.Label(compact,10,7,111,44,"",13,true);
             miniStatus.TextAlign=ContentAlignment.MiddleCenter;
             Theme.Drag(compact,miniStatus);
             int x=122;
-            foreach(var button in new[]{zoom,freeze,privacy,start}) {
-                int width=button==zoom?92:button==start?89:113;
+            foreach(var button in new[]{zoom,freeze,privacy,change,start}) {
+                int width=button==zoom?92:button==change?88:button==start?89:113;
                 var small=new Tile(compact,x,11,width,36,"",button==start?"stop":"",button.Run);
                 small.Tag=button;
                 x+=width+8;
@@ -235,7 +242,7 @@ namespace Emite {
             foreach(var small in compact.Controls.OfType<Tile>()) {
                 var original=small.Tag as Tile;
                 if(original==null) continue;
-                small.Set(original==start?T("Stop","Detener"):original.Text,"",original.Selected);
+                small.Set(original==start?T("Stop","Detener"):original==change?T("Change","Cambiar"):original.Text,"",original.Selected);
                 small.Enabled=original.Enabled;
             }
         }

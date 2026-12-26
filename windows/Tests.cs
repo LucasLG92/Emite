@@ -53,6 +53,43 @@ namespace Emite {
                 check(hidden && !paused && !freeze.Enabled,"Privacy replaces frozen image");
                 privacy.PerformClick();
                 check(!hidden && zoom.Enabled && freeze.Enabled,"Resume presentation");
+                string invitation=session.Url;
+                source=Emite.Capture.ForTestWindow(Handle);
+                var previousSource=source;
+                var card=Tests.Get(invitation+"frame");
+                session.Show(new byte[]{1,2,3});
+                zoom.PerformClick();
+                freeze.PerformClick();
+                bool privatePicker=false;
+                BeginInvoke(new Action(delegate {
+                    var picker=Application.OpenForms.OfType<Sheet>().Single();
+                    privatePicker=hidden && !paused && !((Button)picker.AcceptButton).Enabled &&
+                        Tests.Get(invitation+"frame").SequenceEqual(card);
+                    picker.Close();
+                }));
+                change.PerformClick();
+                check(privatePicker && hidden && source==previousSource && large,
+                      "Switching clears the frozen frame before selection and cancel stays private");
+                bool explicitSelection=false;
+                BeginInvoke(new Action(delegate {
+                    var picker=Application.OpenForms.OfType<Sheet>().Single();
+                    var list=picker.Controls.OfType<ListBox>().Single();
+                    list.SelectedIndex=0;
+                    explicitSelection=((Button)picker.AcceptButton).Enabled;
+                    ((Button)picker.AcceptButton).PerformClick();
+                }));
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.W));
+                check(explicitSelection && source!=previousSource && source.IsMonitor && !large &&
+                      hidden && session.Url==invitation && Tests.Get(invitation+"frame").SequenceEqual(card),
+                      "New screen keeps invitation and waits for explicit Show");
+                privacy.PerformClick();
+                check(!hidden && !paused && session.Url==invitation,"Resume with unchanged invitation");
+                session.Show(new byte[]{4,5,6});
+                CheckCaptureTime(CaptureLimitMs-1);
+                check(!hidden,"Responsive captures stay live");
+                CheckCaptureTime(CaptureLimitMs);
+                check(hidden && stalled && Tests.Get(invitation+"frame").SequenceEqual(card),
+                      "Capture deadline replaces stale frame with privacy card");
                 start.PerformClick();
                 check(session==null && home.Visible && !live.Visible && !large,"Stop returns to setup");
             } finally {Stop();Hide();}
@@ -64,7 +101,7 @@ namespace Emite {
             if(!success) throw new Exception(name);
             Console.WriteLine("OK  "+name);
         }
-        static byte[] Get(string url) {
+        internal static byte[] Get(string url) {
             using(var client=new WebClient()) {
                 client.Proxy=null;
                 return client.DownloadData(url);

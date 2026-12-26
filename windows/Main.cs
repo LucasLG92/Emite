@@ -16,9 +16,12 @@ namespace Emite {
         readonly Panel home=new Panel(),live=new Panel();
         readonly PictureBox qr=new PictureBox();
         readonly Tile[] destinations=new Tile[4];
-        Tile settings,start,window,screen,audio,manual,copy,zoom,freeze,privacy,mini,restore;
+        Tile settings,start,window,screen,audio,manual,copy,zoom,freeze,privacy,mini,restore,change;
         Label first,second,devices,summary,description,status,details,liveSource,instructions,elapsed;
-        bool paused,hidden,large,busy,missing,full,sound;
+        bool paused,hidden,large,missing,full,sound,stalled;
+        Task<byte[]> pending;
+        readonly System.Diagnostics.Stopwatch captureTime=new System.Diagnostics.Stopwatch();
+        const int CaptureLimitMs=2500;
         int revision,mode;
         DateTime began;
         Session session;
@@ -155,13 +158,10 @@ namespace Emite {
             details=Theme.Label(live,331,88,381,56,"",14);
             zoom=new Tile(live,331,161,182,46,"\uE8A3","",delegate {large=!large;revision++;Render();});
             freeze=new Tile(live,524,161,182,46,"\uE769","",delegate {paused=!paused;session.Freeze(paused);revision++;Render();});
-            privacy=new Tile(live,331,217,182,46,"\uED1A","",delegate {
-                hidden=!hidden;paused=false;revision++;session.Freeze(false);
-                if(hidden) {session.Show(null);if(projection!=null) projection.Frame(null);}
-                Render();
-            });
+            privacy=new Tile(live,331,217,182,46,"\uED1A","",delegate {SetPrivacy(!hidden);});
             mini=new Tile(live,524,217,182,46,"\uE8A7","",Mini);
-            instructions=Theme.Label(live,331,279,378,106,"",14);
+            change=new Tile(live,331,273,375,42,"\uE8AB","",ChangeSource);
+            instructions=Theme.Label(live,331,323,378,74,"",14);
         }
 
         void Render() {
@@ -191,13 +191,19 @@ namespace Emite {
             zoom.Set(large?"Zoom 1×":"Zoom 2×","",large);
             freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
             privacy.Set(hidden?T("Show","Mostrar"):T("Privacy","Privacidad"),"",hidden);
+            change.Set(full?T("Change screen","Cambiar de pantalla"):T("Change window","Cambiar de ventana"));
+            privacy.Enabled=!stalled || pending==null;
             mini.Set("Mini");copy.Set(T("Copy link","Copiar enlace"));
             zoom.Enabled=!hidden && !paused;freeze.Enabled=!hidden;
             status.Text=hidden?T("Privacy on","Privacidad activada"):paused?T("Frozen","Imagen congelada"):
                 missing?T("Waiting for source","Esperando la fuente"):T("Sharing","Emitiendo");
             liveSource.Text=source==null?SourceName:source.ToString();
-            instructions.Text=T("Only share the QR on trusted networks. Check the display before opening sensitive content. Buffered video and audio can continue briefly.",
-                "Comparte el QR solo en redes de confianza. Antes de abrir información privada, comprueba la pantalla. Pueden reproducirse unos segundos de vídeo y audio ya enviados.");
+            instructions.Text=stalled?T("Capture timed out. Restore the source or choose another one. Press Show when ready.",
+                "La captura tardó demasiado. Recupera la fuente o elige otra. Pulsa Mostrar cuando estés listo."):
+                hidden?T("Check your selection above. Press Show to resume with the same link and QR code.",
+                "Revisa la selección de arriba. Pulsa Mostrar para reanudar con el mismo enlace y QR."):
+                T("Share the QR only on trusted networks. Check the display before opening private content. Buffered video and audio may continue briefly.",
+                "Usa el QR solo en redes de confianza. Comprueba la pantalla antes de abrir información privada. Puede quedar vídeo y audio en el búfer.");
             SyncMini();
         }
 
@@ -225,6 +231,32 @@ namespace Emite {
             } catch(Exception e) {Stop();MessageBox.Show(this,e.Message,"Emite");}
         }
 
+        void SetPrivacy(bool value,bool timedOut=false) {
+            hidden=value;
+            paused=false;
+            stalled=timedOut;
+            revision++;
+            session.Freeze(false);
+            if(hidden) {
+                session.Show(null);
+                if(projection!=null && !projection.IsDisposed) projection.Frame(null);
+            }
+            Render();
+        }
+
+        void ChangeSource() {
+            if(session==null) return;
+            if(compact!=null) compact.Close();
+            if(!hidden) SetPrivacy(true);
+            // The modal picker pumps messages. The receiver can disconnect while it is open.
+            if(!PickSource()) return;
+            revision++;
+            pending=null;
+            stalled=large=false;
+            missing=true;
+            Render();
+        }
+
         void Stop() {
             revision++;clock.Stop();
             if(compact!=null) compact.Close();
@@ -233,21 +265,34 @@ namespace Emite {
             if(session!=null) session.Dispose();
             session=null;source=null;
             var old=qr.Image;qr.Image=null;if(old!=null) old.Dispose();
-            paused=hidden=large=missing=false;
+            pending=null;
+            paused=hidden=large=missing=stalled=false;
             Render();
         }
 
+        void CheckCaptureTime(long elapsedMs) {
+            if(elapsedMs<CaptureLimitMs || hidden || paused || session==null) return;
+            SetPrivacy(true,true);
+        }
+
         async void TickFrame() {
-            if(busy || session==null || paused || hidden) return;
-            busy=true;
+            if(session==null || paused || hidden) return;
+            if(pending!=null) {CheckCaptureTime(captureTime.ElapsedMilliseconds);return;}
             int id=revision;
             var item=source;
             bool magnify=large;
             byte[] data=null;
-            try {data=await Task.Run(()=>item.Read(magnify));}
+            captureTime.Restart();
+            var read=pending=Task.Run(()=>item.Read(magnify));
+            try {data=await read;}
             catch(Exception) {data=null;}
-            finally {busy=false;}
+            // An old PrintWindow call can finish after a switch or even a new session.
+            if(pending!=read) return;
+            pending=null;
+            if(stalled) Render();
             if(id!=revision || session==null) return;
+            CheckCaptureTime(captureTime.ElapsedMilliseconds);
+            if(hidden) return;
             session.Show(data);
             if(projection!=null && !projection.IsDisposed) projection.Frame(data);
             if(missing!=(data==null)) {missing=data==null;Render();}

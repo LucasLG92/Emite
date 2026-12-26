@@ -21,6 +21,7 @@ For browser-only sessions, select **Compartir por enlace** instead of a display.
 - Connect viewers to the same trusted IPv4 network. Use **Copiar enlace corto** or scan the QR code. The main entry page asks for the four-digit PIN. Use the address Emite shows, usually `pz.local:8787` where supported.
 - Select **Mostrar QR en la pantalla** to put the invitation on the board. **Volver al contenido** restores the presentation. Connected browsers keep showing the content while the board displays the QR code.
 - Allow a few seconds for HLS playback to start. After 30 seconds without video requests, Emite releases the link encoder. Viewers can reconnect with the same QR code while access remains active.
+- In the development build, if playback stalls for 15 seconds, the player clears the image. Select **Volver a intentar** to reconnect. If the presenter ended the session, ask for a new invitation.
 - Use **Copiar para VLC** to open the stream in VLC. For UFW, **Permitir acceso en esta red** requests a temporary exception for the interface, subnet and port.
 - Switch off student access to continue on the board alone. Stopping the session expires the link, QR code and PIN and removes the temporary exception.
 

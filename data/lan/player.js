@@ -8,18 +8,34 @@ const streamError = 'No se ha podido reproducir la emisión. Comprueba si sigue 
 let hls;
 let attempt = 0;
 let sourceReady = false;
+let deadline;
+
+function watchPlayback() {
+    // Repeated waiting events must not extend an existing deadline.
+    if (deadline !== undefined) return;
+    deadline = setTimeout(() => showError(streamError), 15000);
+}
+
+function cancelDeadline() {
+    clearTimeout(deadline);
+    deadline = undefined;
+}
 
 function showError(message, supported = true) {
+    cancelDeadline();
     const wasPlaying = controls.hidden;
     attempt++;
     sourceReady = false;
     if (hls) {
-        hls.destroy();
+        const old = hls;
         hls = undefined;
+        old.destroy();
     }
     video.pause();
     video.controls = false;
     video.hidden = true;
+    video.removeAttribute('src');
+    video.load();
     controls.hidden = false;
     status.textContent = message;
     action.textContent = 'Volver a intentar';
@@ -30,11 +46,24 @@ function showError(message, supported = true) {
 
 video.addEventListener('playing', () => {
     if (!sourceReady) return;
+    cancelDeadline();
     const moveFocus = document.activeElement === button;
     controls.hidden = true;
     video.controls = true;
     video.tabIndex = 0;
     if (moveFocus) video.focus();
+});
+
+video.addEventListener('ended', () => {
+    if (sourceReady && video.ended) showError('La emisión ha terminado.');
+});
+
+video.addEventListener('waiting', () => {
+    if (sourceReady && !video.paused) watchPlayback();
+});
+
+video.addEventListener('pause', () => {
+    if (controls.hidden && video.paused) cancelDeadline();
 });
 
 video.addEventListener('error', () => {
@@ -56,7 +85,9 @@ button.addEventListener('click', () => {
                 if (error.fatal && hls === currentHls) showError(streamError);
             });
             hls.loadSource(playlist);
+            if (currentAttempt !== attempt) return;
             hls.attachMedia(video);
+            if (currentAttempt !== attempt) return;
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
             video.src = playlist;
         } else {
@@ -66,9 +97,11 @@ button.addEventListener('click', () => {
         sourceReady = true;
     }
 
+    watchPlayback();
     video.play().catch(error => {
         if (currentAttempt !== attempt) return;
         if (error.name === 'NotAllowedError') {
+            cancelDeadline();
             button.removeAttribute('aria-disabled');
             action.textContent = 'Reproducir';
             status.textContent = 'Pulsa Reproducir para iniciar el vídeo.';

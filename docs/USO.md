@@ -57,6 +57,8 @@ Si usas UFW, pulsa **Permitir acceso en esta red** durante la emisión. La excep
 
 El reproductor usa HLS en la red local y acumula varios segundos de vídeo. En este modo, el perfil **Automático** usa un objetivo fijo de 4 Mb/s. Puedes elegir otro bitrate antes de iniciar la emisión.
 
+En la versión en desarrollo, si la reproducción se atasca durante 15 segundos, el visor retira la imagen. Pulsa **Volver a intentar** para reconectar. Si se ha cerrado la sesión, pide una nueva invitación.
+
 ## Calidad de vídeo
 
 Durante una emisión, Emite muestra el destino, la fuente y el protocolo. Las estadísticas se actualizan cada segundo e incluyen los FPS medidos, el bitrate de vídeo, la resolución codificada y el tiempo de emisión. El gráfico de bitrate muestra hasta 24 segundos. Las cifras proceden del emisor. El bitrate mide el vídeo y excluye el audio y la sobrecarga de red.

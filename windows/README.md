@@ -23,6 +23,8 @@
 
 **System audio** is off by default. It shares all sound from the default Windows output via WASAPI, including notifications. Choose the output before starting. Freeze and Privacy mute the encoded audio. On Miracast the physical audio route is controlled by Windows independently. The checkbox controls the web stream in this mode. Windows may continue playing system audio on the wireless display even during a pause.
 
+**Switch sources (development build)** · Click **Change window** or **Change screen**, or press `Ctrl + Shift + W` in Emite or Mini. Privacy starts before the picker opens. Select another source of the same type, check its name and press **Show**. Cancelling leaves the previous source hidden. The link, QR code and receiver stay connected. If a capture blocks for 2.5 seconds, Emite also turns on Privacy. Wait for the source to respond or change it before resuming. Receivers may still play buffered content briefly.
+
 Zoom, Freeze, Privacy, Stop and Mini use Ctrl + Shift + Z, F, P, S and M respectively in both the main window and Mini. Closing Mini restores the controls. Minimized windows pause capture. Some protected or accelerated windows can appear black.
 
 Use a trusted private network. The invitation grants access to unencrypted HTTP. Keep the QR and URL private. If you share a whole monitor, move Emite off it. HLS uses temporary video segments and can lag by several seconds. Check the actual display before opening sensitive information. Stop ends the invitation. If a receiver cannot connect, check local network isolation, the selected interface and private network permissions.
@@ -47,6 +49,8 @@ En **Ajustes** puedes cambiar el idioma y la IPv4 local. Elige la red en la que 
 | Miracast | Pulsa **Win + K**, elige una pantalla inalámbrica y selecciona **Extender** en Windows. Pulsa **Actualizar** y selecciona la pantalla secundaria. Comparte otro monitor o una ventana. Al terminar, detén Emite y desconecta la pantalla en Windows. |
 
 **Audio del sistema** empieza desactivado. Comparte todo el sonido de la salida predeterminada de Windows mediante WASAPI, incluidas las notificaciones. Elige la salida antes de empezar. Congelar y Privacidad silencian el audio codificado. En Miracast, Windows gestiona por separado el sonido de la pantalla física. La casilla controla el enlace web en ese modo. El audio del sistema puede seguir sonando en la pantalla inalámbrica durante la pausa.
+
+**Cambiar de fuente (versión en desarrollo)** · Pulsa **Cambiar de ventana** o **Cambiar de pantalla**, o usa `Ctrl + Mayús + W` en Emite o Mini. La privacidad se activa antes de abrir el selector. Elige otra fuente del mismo tipo, revisa su nombre y pulsa **Mostrar**. Si cancelas, la fuente anterior queda oculta. Se conservan el enlace, el QR y la conexión al receptor. Si la captura se bloquea durante 2,5 segundos, Emite también activa Privacidad. Espera a que la fuente responda o cámbiala antes de reanudar. El receptor puede reproducir unos segundos de contenido ya enviado.
 
 En la ventana principal y en Mini, Ctrl + Mayús + Z, F, P, S y M controlan Zoom, Congelar, Privacidad, Detener y Mini. Cierra Mini para restaurar la ventana. Minimizar la ventana compartida pausa la captura. Algunas ventanas protegidas o con aceleración gráfica pueden verse negras.
 
