@@ -1,3 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2e3436" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="2" y="4" width="20" height="16" rx="2.5"/><rect x="11" y="11" width="8" height="6" rx="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <path fill-rule="evenodd" d="M4 3H20Q23 3 23 6V18Q23 21 20 21H4Q1 21 1 18V6Q1 3 4 3Z
+    M4 5Q3 5 3 6V18Q3 19 4 19H20Q21 19 21 18V6Q21 5 20 5Z
+    M11 11H19V17H11Z"/>
 </svg>

@@ -1,3 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2e3436" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="12" cy="12" r="4.25"/><path d="M12 1.6v2.3M12 20.1v2.3M1.6 12h2.3M20.1 12h2.3M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <path fill-rule="evenodd" d="M12 6.6a5.4 5.4 0 1 1 0 10.8a5.4 5.4 0 1 1 0-10.8Z
+    M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z
+    M11 2a1 1 0 0 1 2 0v2a1 1 0 0 1-2 0Z
+    M11 20a1 1 0 0 1 2 0v2a1 1 0 0 1-2 0Z
+    M2 11h2a1 1 0 0 1 0 2H2a1 1 0 0 1 0-2Z
+    M20 11h2a1 1 0 0 1 0 2h-2a1 1 0 0 1 0-2Z
+    M4 5.4A1 1 0 0 1 5.4 4L7 5.6A1 1 0 0 1 5.6 7Z
+    M17 18.4A1 1 0 0 1 18.4 17L20 18.6A1 1 0 0 1 18.6 20Z
+    M4 18.6L5.6 17A1 1 0 0 1 7 18.4L5.4 20A1 1 0 0 1 4 18.6Z
+    M17 5.6L18.6 4A1 1 0 0 1 20 5.4L18.4 7A1 1 0 0 1 17 5.6Z"/>
 </svg>
