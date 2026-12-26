@@ -29,8 +29,8 @@ namespace Emite {
         void Settings() {
             using(var sheet=new Sheet(T("Sharing settings","Ajustes de emisión"),390)) {
                 Theme.Label(sheet,20,47,450,28,T("Language","Idioma"),15,true);
-                var en=new Tile(sheet,20,82,220,42,"","",delegate {});
-                var spanish=new Tile(sheet,250,82,220,42,"","",delegate {});
+                var en=new Tile(sheet,20,82,220,42,Symbol.None,"",delegate {});
+                var spanish=new Tile(sheet,250,82,220,42,Symbol.None,"",delegate {});
                 bool useSpanish=es;
                 Action show=delegate {en.Set("English","",!useSpanish);spanish.Set("Español","",useSpanish);};
                 en.Run=delegate {useSpanish=false;show();};spanish.Run=delegate {useSpanish=true;show();};show();
@@ -114,7 +114,7 @@ namespace Emite {
                 }
                 list.AccessibleName=sheet.Text;
                 list.DoubleClick+=delegate {accept.PerformClick();};
-                new Tile(sheet,20,sheet.Height-60,145,41,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
+                new Tile(sheet,20,sheet.Height-60,145,41,Symbol.Refresh,"",refresh).Set(T("Refresh","Actualizar"));
                 refresh();
                 if(sheet.ShowDialog(this)!=DialogResult.OK || current!=session) return false;
                 source=(Capture)list.SelectedItem;
@@ -145,8 +145,8 @@ namespace Emite {
                     if(list.Items.Count>0) list.SelectedIndex=0;
                     accept.Enabled=list.Items.Count>0;empty.Visible=!accept.Enabled;
                 };
-                new Tile(sheet,20,127,215,42,"\uEC15","",Projection.Connect).Set("Win + K");
-                new Tile(sheet,245,127,225,42,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
+                new Tile(sheet,20,127,215,42,Symbol.Cast,"",Projection.Connect).Set("Win + K");
+                new Tile(sheet,245,127,225,42,Symbol.Refresh,"",refresh).Set(T("Refresh","Actualizar"));
                 refresh();
                 if(sheet.ShowDialog(this)==DialogResult.OK) Render();
             }
@@ -164,8 +164,8 @@ namespace Emite {
         void Receiver(int initial,bool discover) {
             using(var sheet=new Sheet(T("Choose a receiver","Elegir receptor"),463)) {
                 int selected=initial;
-                var cast=new Tile(sheet,20,51,220,42,"","",delegate {});
-                var air=new Tile(sheet,250,51,220,42,"","",delegate {});
+                var cast=new Tile(sheet,20,51,220,42,Symbol.None,"",delegate {});
+                var air=new Tile(sheet,250,51,220,42,Symbol.None,"",delegate {});
                 var list=sheet.List(148,120);
                 var note=Theme.Label(sheet,20,95,450,50,"",13);
                 var ip=new TextBox {Bounds=new Rectangle(20,315,450,32),Font=Theme.Font(17),
@@ -192,7 +192,7 @@ namespace Emite {
                 cast.Run=delegate {if(selected!=1) ip.Clear();selected=1;update();};
                 air.Run=delegate {if(selected!=2) ip.Clear();selected=2;update();};
                 if(mode==initial) ip.Text=target;
-                var search=new Tile(sheet,20,403,145,41,"\uE721","",delegate {});
+                var search=new Tile(sheet,20,403,145,41,Symbol.Search,"",delegate {});
                 search.Set(T("Discover","Buscar"));
                 search.Run=async delegate {
                     if(searching) return;
@@ -274,11 +274,11 @@ namespace Emite {
             int x=122;
             foreach(var button in new[]{zoom,freeze,privacy,change,start}) {
                 int width=button==zoom?92:button==change?88:button==start?89:113;
-                var small=new Tile(compact,x,11,width,36,"",button==start?"stop":"",button.Run);
+                var small=new Tile(compact,x,11,width,36,Symbol.None,button==start?"stop":"",button.Run);
                 small.Tag=button;
                 x+=width+8;
             }
-            var back=new Tile(compact,x,11,36,36,"\uE923","",delegate {compact.Close();});
+            var back=new Tile(compact,x,11,36,36,Symbol.Restore,"",delegate {compact.Close();});
             back.AccessibleName=T("Restore window","Restaurar ventana");
             compact.CancelButton=back;compact.KeyDown+=Shortcuts;
             var oldState=WindowState;

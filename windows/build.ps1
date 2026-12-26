@@ -31,7 +31,7 @@ Copy-Item 'media.py','viewer.html','frames.html','requirements.txt','../data/air
 if ($LASTEXITCODE) {throw 'Codec and receiver tests failed'}
 & "$runtime/python.exe" -B -X utf8 ../src/tests/test-airplay-video.py
 if ($LASTEXITCODE) {throw 'AirPlay tests failed'}
-$sources = @('Theme.cs','Capture.cs','Media.cs','Destinations.cs','Session.cs','Countdown.cs','Main.cs','Tests.cs')
+$sources = @('Symbols.cs','Theme.cs','Capture.cs','Media.cs','Destinations.cs','Session.cs','Countdown.cs','Main.cs','Tests.cs')
 & $compiler @flags /target:winexe "/out:$dist/Emite.exe" @sources
 if ($LASTEXITCODE) {throw 'Build failed'}
 & "$dist/Emite.exe" --test | Out-Host

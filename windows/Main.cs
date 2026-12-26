@@ -166,21 +166,22 @@ namespace Emite {
             Theme.Drag(this,this);
             var brand=Theme.Label(this,62,6,76,38,"Emite",19,true);
             Theme.Drag(this,brand);
-            lightChoice=new Tile(this,145,9,38,32,"","light",delegate {SetAppearance(true);});
-            darkChoice=new Tile(this,186,9,38,32,"","dark",delegate {SetAppearance(false);});
-            settings=new Tile(this,650,7,111,36,"\uE713","plain",Settings);
-            keys=new Tile(this,521,7,121,36,"\uE765","plain",ShowKeys);
+            lightChoice=new Tile(this,145,9,38,32,Symbol.Sun,"light",delegate {SetAppearance(true);});
+            darkChoice=new Tile(this,186,9,38,32,Symbol.Moon,"dark",delegate {SetAppearance(false);});
+            lightChoice.PairWith(darkChoice);
+            settings=new Tile(this,650,7,111,36,Symbol.Settings,"plain",Settings);
+            keys=new Tile(this,521,7,121,36,Symbol.Keyboard,"plain",ShowKeys);
             keys.Anchor=AnchorStyles.Top|AnchorStyles.Right;
-            timerButton=new Tile(this,316,7,195,36,"\uE916","",ChooseTimer);
+            timerButton=new Tile(this,316,7,195,36,Symbol.Timer,"",ChooseTimer);
             timerButton.Anchor=AnchorStyles.Top|AnchorStyles.Right;
-            mute=new Tile(live,568,170,232,46,"\uE74F","",delegate {
+            mute=new Tile(live,568,170,232,46,Symbol.Muted,"",delegate {
                 muted=!muted;
                 session.Mute(muted);
                 Render();
             });
-            var minimize=new Tile(this,769,13,24,24,"\uE921","circle",delegate {WindowState=FormWindowState.Minimized;});
-            restore=new Tile(this,806,13,24,24,"\uE922","circle",Maximize);
-            var close=new Tile(this,843,13,24,24,"\uE711","circle",Close);
+            var minimize=new Tile(this,769,13,24,24,Symbol.Minimize,"circle",delegate {WindowState=FormWindowState.Minimized;});
+            restore=new Tile(this,806,13,24,24,Symbol.Maximize,"circle",Maximize);
+            var close=new Tile(this,843,13,24,24,Symbol.Close,"circle",Close);
             minimize.AccessibleName="Minimize / Minimizar";
             restore.AccessibleName="Maximize / Maximizar";
             close.AccessibleName="Close / Cerrar";
@@ -194,22 +195,23 @@ namespace Emite {
             second=Theme.Label(home,364,12,400,34,"",21,true);
             devices=Theme.Label(home,17,133,271,21,"",13,true);
             devices.BackColor=Theme.Side;devices.ForeColor=Theme.Muted;
-            string[] glyphs={"\uE71B","\uEC15","\uE7F4","\uE703"};
+            Symbol[] glyphs={Symbol.Link,Symbol.Cast,Symbol.AirPlay,Symbol.Wireless};
             for(int i=0;i<4;i++) {
                 int index=i;
                 var tile=new Tile(home,12,i==0?58:157+(i-1)*60,274,60,glyphs[i],"row",delegate {ChooseDestination(index);});
                 tile.BackColor=Theme.Side;destinations[i]=tile;
             }
-            manual=new Tile(home,12,353,153,41,"\uE710","link",delegate {Receiver(mode==2?2:1,false);});
+            manual=new Tile(home,12,353,153,41,Symbol.Plus,"link",delegate {Receiver(mode==2?2:1,false);});
             manual.BackColor=Theme.Side;
-            window=new Tile(home,326,58,474,66,"\uE8A7","choice",delegate {full=false;Render();});
-            screen=new Tile(home,326,132,474,66,"\uE7F4","choice",delegate {full=true;Render();});
+            window=new Tile(home,326,58,474,66,Symbol.Window,"choice",delegate {full=false;Render();});
+            screen=new Tile(home,326,132,474,66,Symbol.Display,"choice",delegate {full=true;Render();});
+            window.PairWith(screen);
             hint=Theme.Label(home,326,365,474,42,"",14);
-            audio=new Tile(home,326,220,474,64,"\uE767","switch",delegate {sound=!sound;Render();});
-            ecoChoice=new Tile(home,326,292,474,64,"\uE945","switch",ToggleEco);
+            audio=new Tile(home,326,220,474,64,Symbol.Speaker,"switch",delegate {sound=!sound;Render();});
+            ecoChoice=new Tile(home,326,292,474,64,Symbol.Eco,"switch",ToggleEco);
             summary=Theme.Label(this,36,511,544,25,"",15,true);
             description=Theme.Label(this,36,536,544,24,"",14);
-            start=new Tile(this,625,514,219,46,"\uE72A","primary",Toggle);
+            start=new Tile(this,625,514,219,46,Symbol.Arrow,"primary",Toggle);
             BuildLive();
             local=Networks().First();
             clock.Tick+=delegate {
@@ -218,7 +220,7 @@ namespace Emite {
                 long now=uptime.ElapsedMilliseconds;
                 if(copiedUntil>0 && now>=copiedUntil) {
                     copiedUntil=0;
-                    if(session.IsOpen) copy.Set(T("Copy link","Copiar enlace"));
+                    UpdateCopyAction();
                 }
                 UpdateTimer(now);
                 if(now-sampledAt>=1000) {
@@ -252,7 +254,7 @@ namespace Emite {
             summary.Location=new Point(x,ClientSize.Height-69);
             description.Location=new Point(x,ClientSize.Height-44);
             start.Location=new Point(x+589,ClientSize.Height-62);
-            restore.Glyph=WindowState==FormWindowState.Maximized?"\uE923":"\uE922";
+            restore.Glyph=WindowState==FormWindowState.Maximized?Symbol.Restore:Symbol.Maximize;
             restore.Invalidate();
             Invalidate();
         }
@@ -297,9 +299,9 @@ namespace Emite {
             closed=Theme.Label(live,41,49,216,216,"",18,true);
             closed.BackColor=Theme.Side;
             closed.TextAlign=ContentAlignment.MiddleCenter;
-            copy=new Tile(live,23,279,252,42,"\uE8C8","",Copy);
+            copy=new Tile(live,23,279,252,42,Symbol.Copy,"",Copy);
             copy.BackColor=Theme.Side;
-            access=new Tile(live,23,326,252,36,"\uE8D7","link",ManageAccess);
+            access=new Tile(live,23,326,252,36,Symbol.Key,"link",ManageAccess);
             access.BackColor=Theme.Side;
             resources=Theme.Label(live,10,369,278,25,"",13);
             resources.TextAlign=ContentAlignment.MiddleCenter;
@@ -309,15 +311,15 @@ namespace Emite {
             status=Theme.Label(live,351,3,288,44,"",22,true);
             liveSource=Theme.Label(live,326,48,474,27,"",15,true);
             details=Theme.Label(live,326,76,474,26,"",14);
-            privacy=new Tile(live,326,117,232,46,"\uED1A","protect",delegate {SetPrivacy(!hidden);});
-            freeze=new Tile(live,568,117,232,46,"\uE769","",delegate {paused=!paused;session.Freeze(paused);revision++;Render();});
-            zoom=new Tile(live,326,170,178,46,"\uE8A3","",delegate {SetZoom(!large,Viewport.Center);});
-            zoneButton=new Tile(live,512,170,46,46,"","",ChooseZone);
+            privacy=new Tile(live,326,117,232,46,Symbol.Hide,"protect",delegate {SetPrivacy(!hidden);});
+            freeze=new Tile(live,568,117,232,46,Symbol.Pause,"",delegate {paused=!paused;session.Freeze(paused);revision++;Render();});
+            zoom=new Tile(live,326,170,178,46,Symbol.ZoomIn,"",delegate {SetZoom(!large,Viewport.Center);});
+            zoneButton=new Tile(live,512,170,46,46,Symbol.None,"",ChooseZone);
             audioState=Theme.Label(live,568,170,232,46,"",14);
             audioState.TextAlign=ContentAlignment.MiddleCenter;
-            change=new Tile(live,326,223,232,46,"\uE8AB","",ChangeSource);
-            ecoLive=new Tile(live,568,223,232,46,"\uE945","",ToggleEco);
-            mini=new Tile(this,651,7,110,36,"\uE8A7","",Mini);
+            change=new Tile(live,326,223,232,46,Symbol.Switch,"",ChangeSource);
+            ecoLive=new Tile(live,568,223,232,46,Symbol.Eco,"",ToggleEco);
+            mini=new Tile(this,651,7,110,36,Symbol.Mini,"",Mini);
             mini.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             tipTitle=Theme.Label(live,326,289,474,25,"",15,true);
             instructions=Theme.Label(live,326,318,474,92,"",14);
@@ -373,7 +375,7 @@ namespace Emite {
                     "Elige una zona para ampliarla al doble.\nMuévela con Ctrl + Mayús + flechas."),14);
                 for(int i=0;i<9;i++) {
                     int zone=i;
-                    var cell=new Tile(sheet,20+i%3*152,109+i/3*58,146,50,"",
+                    var cell=new Tile(sheet,20+i%3*152,109+i/3*58,146,50,Symbol.None,
                         large && zoomZone==zone?"accent":"",delegate {
                             sheet.Tag=zone;sheet.DialogResult=DialogResult.OK;
                         });
@@ -401,8 +403,8 @@ namespace Emite {
             settings.Visible=settings.Enabled=!active;
             lightChoice.Set(T("Light Obsidian","Obsidian claro"),"",Theme.Light);
             darkChoice.Set(T("Dark Obsidian","Obsidian oscuro"),"",!Theme.Light);
-            help.SetToolTip(lightChoice,lightChoice.Text);
-            help.SetToolTip(darkChoice,darkChoice.Text);
+            help.SetToolTip(lightChoice,lightChoice.Text+" · ← / →");
+            help.SetToolTip(darkChoice,darkChoice.Text+" · ← / →");
             keys.Set(T("Shortcuts","Atajos"));
             help.SetToolTip(keys,T("Keyboard shortcuts · F1","Atajos de teclado · F1"));
             mini.Visible=mini.Enabled=active;
@@ -419,10 +421,10 @@ namespace Emite {
             mute.BackColor=Theme.Ink;
             audioState.Visible=active && !sound;
             audioState.Text=T("System audio off","Audio desactivado");
-            mute.Glyph=muted?"\uE74F":"\uE767";
+            mute.Glyph=muted?Symbol.Muted:Symbol.Speaker;
             mute.Set(locked?T("Audio paused","Audio en pausa"):
                 muted?T("Unmute stream","Activar sonido"):T("Mute stream","Silenciar emisión"),"",muted || locked);
-            if(locked) mute.Glyph="\uE74F";
+            if(locked) mute.Glyph=Symbol.Muted;
             ecoChoice.Set(T("Eco mode","Modo Eco"),T("Slides and text · Up to 5 fps","Diapositivas y texto · Hasta 5 fps"),eco);
             settings.Set(T("Settings","Ajustes"));
             first.Text=T("Destination","Destino");
@@ -457,7 +459,7 @@ namespace Emite {
             description.Text=SourceName+" · "+audioSummary;
             if(eco) description.Text+=" · Eco";
             if(local!=null && IPAddress.IsLoopback(local)) description.Text+=T(" · This PC only"," · Solo este PC");
-            start.Style=active?"stop":"primary";start.Glyph=active?"\uE71A":"\uE72A";
+            start.Style=active?"stop":"primary";start.Glyph=active?Symbol.Stop:Symbol.Arrow;
             start.Set(active?T("Stop sharing","Detener emisión"):full?T("Choose screen","Elegir pantalla"):T("Choose window","Elegir ventana"));
             if(!active) return;
             zoneButton.Set("","",large);
@@ -465,11 +467,13 @@ namespace Emite {
             zoneButton.AccessibleName=T("Zoom area","Zona de zoom")+(large?" · "+ZoneName(zoomZone):"");
             zoneButton.Enabled=!hidden && !paused;
             help.SetToolTip(zoneButton,zoneButton.AccessibleName+T(" · Ctrl + Shift + arrows"," · Ctrl + Mayús + flechas"));
-            help.SetToolTip(privacy,T("Hide or show the source · Ctrl + Shift + P","Ocultar o mostrar la fuente · Ctrl + Mayús + P"));
             // Paused sessions only need to service media and status updates.
             // Keep the 100 ms cadence for moving content and countdown changes.
             int interval=countdown!=null?100:hidden || paused?500:standby?250:100;
             if(clock.Interval!=interval) clock.Interval=interval;
+            zoom.Glyph=large?Symbol.ZoomOut:Symbol.ZoomIn;
+            freeze.Glyph=paused?Symbol.Resume:Symbol.Pause;
+            privacy.Glyph=hidden?Symbol.Show:Symbol.Hide;
             zoom.Set(large?"Zoom 1×":"Zoom 2×","",large);
             freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
             privacy.Style=hidden?"primary":"";
@@ -478,13 +482,17 @@ namespace Emite {
             change.Enabled=countdown==null;
             ecoLive.Set(eco?T("Eco on","Eco activo"):T("Eco off","Eco inactivo"),"",eco);
             privacy.Enabled=!stalled || pending==null;
+            help.SetToolTip(privacy,privacy.Text+T(" · Ctrl + Shift + P"," · Ctrl + Mayús + P"));
+            help.SetToolTip(freeze,freeze.Text+T(" · Ctrl + Shift + F"," · Ctrl + Mayús + F"));
+            help.SetToolTip(zoom,zoom.Text+T(" · Ctrl + Shift + Z"," · Ctrl + Mayús + Z"));
+            help.SetToolTip(mute,mute.Text+T(" · Ctrl + Shift + A"," · Ctrl + Mayús + A"));
+            help.SetToolTip(mini,T("Compact controls · Ctrl + Shift + M","Controles compactos · Ctrl + Mayús + M"));
             mini.Set("Mini");
             qr.Visible=session.IsOpen;
 
             closed.Visible=!session.IsOpen;
             closed.Text=T("Access closed\n\nOld links no longer work","Acceso cerrado\n\nLos enlaces anteriores ya no funcionan");
-            copy.Set(!session.IsOpen?T("Create new link","Crear enlace nuevo"):
-                copiedUntil>0?T("Link copied","Enlace copiado"):T("Copy link","Copiar enlace"));
+            UpdateCopyAction();
             if(mode==0 || mode==3) {
                 if(!session.IsOpen) details.Text=T("Create a new link to invite viewers.","Crea un enlace nuevo para invitar al alumnado.");
                 else if(session.MediaStatus=="") details.Text=IPAddress.IsLoopback(local)?
@@ -677,9 +685,9 @@ namespace Emite {
                     "Both options disconnect current viewers. A connected display keeps playing. Buffered video may still play briefly.",
                     "Ambas opciones desconectan a los espectadores web. La pantalla conectada sigue emitiendo. Puede quedar vídeo en el búfer."),14);
                 note.TextAlign=ContentAlignment.MiddleCenter;
-                new Tile(sheet,20,height-60,212,41,"","stop",delegate {sheet.DialogResult=DialogResult.No;})
+                new Tile(sheet,20,height-60,212,41,Symbol.None,"stop",delegate {sheet.DialogResult=DialogResult.No;})
                     .Set(T("Close access","Cerrar acceso"));
-                new Tile(sheet,258,height-60,212,41,"","",delegate {sheet.DialogResult=DialogResult.Yes;})
+                new Tile(sheet,258,height-60,212,41,Symbol.None,"",delegate {sheet.DialogResult=DialogResult.Yes;})
                     .Set(T("Renew link","Renovar enlace"));
                 accessSheet=sheet;
                 DialogResult result;
@@ -690,9 +698,16 @@ namespace Emite {
             }
         }
 
+        void UpdateCopyAction() {
+            bool open=session.IsOpen;
+            copy.Glyph=!open?Symbol.Plus:copiedUntil>0?Symbol.Check:Symbol.Copy;
+            copy.Set(!open?T("Create new link","Crear enlace nuevo"):
+                copiedUntil>0?T("Link copied","Enlace copiado"):T("Copy link","Copiar enlace"));
+        }
+
         void Copy() {
             if(!session.IsOpen) {ChangeAccess(true);return;}
-            try {Clipboard.SetText(session.Url);copiedUntil=uptime.ElapsedMilliseconds+2500;copy.Set(T("Link copied","Enlace copiado"));}
+            try {Clipboard.SetText(session.Url);copiedUntil=uptime.ElapsedMilliseconds+2500;UpdateCopyAction();}
             catch(ExternalException e) {MessageBox.Show(this,e.Message,"Emite");}
         }
     }

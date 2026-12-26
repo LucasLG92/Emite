@@ -71,7 +71,7 @@ namespace Emite {
                 int x=20;
                 foreach(int value in new[]{1,3,5,10,15}) {
                     int preset=value;
-                    new Tile(sheet,x,165,82,40,"","",delegate {minutes.Value=preset;}).Set(preset+" min");
+                    new Tile(sheet,x,165,82,40,Symbol.None,"",delegate {minutes.Value=preset;}).Set(preset+" min");
                     x+=92;
                 }
                 sheet.Accept(T("Start timer","Iniciar temporizador"),delegate {sheet.DialogResult=DialogResult.OK;});

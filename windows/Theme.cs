@@ -27,16 +27,7 @@ namespace Emite {
             Danger=light?Color.FromArgb(253,232,232):Color.FromArgb(59,42,42);
         }
         public static void Mark(Graphics g,int x,int y) {
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var pen=new Pen(Accent,2.4f)) {
-                pen.StartCap=pen.EndCap=LineCap.Round;
-                pen.LineJoin=LineJoin.Round;
-                g.DrawLines(pen,new[]{new Point(x+1,y+17),new Point(x+1,y+2),new Point(x+29,y+2),
-                    new Point(x+29,y+21),new Point(x+21,y+21)});
-                g.DrawArc(pen,x-13,y+11,28,28,270,90);
-                g.DrawArc(pen,x-7,y+17,16,16,270,90);
-            }
-            using(var brush=new SolidBrush(Accent)) g.FillEllipse(brush,x,y+22,4,4);
+            Symbols.Draw(g,Symbol.Cast,new Rectangle(x-2,y-3,34,34),Text,34);
         }
         public static Font Font(int size,bool bold=false) {
             return new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
@@ -56,8 +47,8 @@ namespace Emite {
             }
         }
         public static void Draw(Graphics g,string value,Rectangle bounds,Color color,int size,
-                                bool bold=false,bool center=false,bool icon=false) {
-            using(var font=icon?new Font("Segoe MDL2 Assets",size,FontStyle.Regular,GraphicsUnit.Pixel):Font(size,bold)) {
+                                bool bold=false,bool center=false) {
+            using(var font=Font(size,bold)) {
                 var flags=TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|
                           TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding;
                 if(center) flags|=TextFormatFlags.HorizontalCenter;
@@ -82,12 +73,29 @@ namespace Emite {
     }
 
     sealed class Tile : Button {
-        internal string Glyph="",Sub="",Style="";
+        internal Symbol Glyph;
+        internal string Sub="",Style="";
         internal bool Selected;
         internal int? GridZone;
         bool hover;
         internal Action Run;
-        public Tile(Control parent,int x,int y,int w,int h,string glyph,string style,Action action) {
+        Tile partner;
+
+        // Radio pairs share one tab stop. Leave modified arrows to the zoom shortcuts.
+        internal void PairWith(Tile other) {
+            partner=other;
+            other.partner=this;
+        }
+        protected override bool ProcessDialogKey(Keys keyData) {
+            if(partner!=null && partner.CanSelect &&
+               (keyData==Keys.Left || keyData==Keys.Right || keyData==Keys.Up || keyData==Keys.Down)) {
+                partner.Focus();
+                partner.PerformClick();
+                return true;
+            }
+            return base.ProcessDialogKey(keyData);
+        }
+        public Tile(Control parent,int x,int y,int w,int h,Symbol glyph,string style,Action action) {
             Bounds=new Rectangle(x,y,w,h);
             Text="";
             BackColor=parent.BackColor;
@@ -99,11 +107,14 @@ namespace Emite {
             parent.Controls.Add(this);
         }
         public void Set(string title,string sub="",bool selected=false) {
+            bool changed=Selected!=selected;
             Text=title; Sub=sub; Selected=selected;
+            if(partner!=null) TabStop=selected;
             AccessibleName=title;
             AccessibleDescription=sub;
             if(Style=="switch") AccessibleRole=AccessibleRole.CheckButton;
             else if(Style=="choice" || Style=="light" || Style=="dark") AccessibleRole=AccessibleRole.RadioButton;
+            if(changed && IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.StateChange,-1);
             Invalidate();
         }
         protected override void OnMouseEnter(EventArgs e) {hover=true;Invalidate();base.OnMouseEnter(e);}
@@ -121,26 +132,6 @@ namespace Emite {
             public override void DoDefaultAction() {tile.PerformClick();}
         }
 
-        void DrawAppearance(Graphics g,Color color) {
-            int x=Width/2,y=Height/2;
-            using(var pen=new Pen(color,1.55f)) {
-                if(Style=="light") {
-                    g.DrawEllipse(pen,x-4,y-4,8,8);
-                    for(int i=0;i<8;i++) {
-                        double angle=i*Math.PI/4;
-                        float dx=(float)Math.Sin(angle),dy=(float)Math.Cos(angle);
-                        g.DrawLine(pen,x+6*dx,y+6*dy,x+9*dx,y+9*dy);
-                    }
-                } else {
-                    using(var path=new GraphicsPath()) {
-                        path.AddArc(x-8,y-8,16,16,9,253);
-                        path.AddBezier(x-1,y-8,x-5,y-2,x+2,y+5,x+8,y+1);
-                        path.CloseFigure();
-                        g.DrawPath(pen,path);
-                    }
-                }
-            }
-        }
         protected override void OnPaint(PaintEventArgs e) {
             var g=e.Graphics;
             g.Clear(BackColor);
@@ -156,11 +147,14 @@ namespace Emite {
             else if(hover) fill=Theme.Light?ControlPaint.Dark(fill,0.04f):ControlPaint.Light(fill,0.07f);
             Color? stroke=choice||toggle?Theme.Line:(Color?)null;
             if(Selected && Enabled && choice) stroke=Theme.Muted;
-            if(Focused && ShowFocusCues) stroke=Theme.Text;
+            bool focus=Focused && ShowFocusCues;
+            if(focus) stroke=Theme.Text;
             Theme.Box(g,ClientRectangle,circle?Height/2-1:8,fill,stroke);
-            if(Focused && ShowFocusCues)
-                using(var pen=new Pen(primary?Theme.Ink:Theme.Text,1.5f)) g.DrawRectangle(pen,5,5,Width-11,Height-11);
-            if(appearance) DrawAppearance(g,fg);
+            if(focus) {
+                var outline=Rectangle.Inflate(ClientRectangle,-3,-3);
+                Theme.Box(g,outline,circle?outline.Height/2-1:5,fill,primary?Theme.Ink:Theme.Text);
+            }
+            if(appearance) Symbols.Draw(g,Glyph,ClientRectangle,fg,21);
             else if(GridZone.HasValue) {
                 for(int i=0;i<9;i++) {
                     var color=!Enabled?Color.DimGray:GridZone==i?Theme.Accent:GridZone<0?Theme.Text:Color.Gray;
@@ -172,22 +166,30 @@ namespace Emite {
                     if(Selected) using(var pen=new Pen(Theme.Text,3)) g.DrawLine(pen,2,12,2,Height-12);
                     Theme.Box(g,new Rectangle(11,Height/2-17,34,34),7,Selected?Theme.Card:Theme.Dim);
                 }
-                Theme.Draw(g,Glyph,new Rectangle(row?11:8,0,34,Height),
-                    Selected?Theme.Accent:Theme.Muted,18,false,true,true);
+                Symbols.Draw(g,Glyph,new Rectangle(row?11:8,0,34,Height),
+                    Selected?Theme.Accent:Theme.Muted,21);
                 int max=Width-offset-(toggle?66:34);
                 Theme.Draw(g,Text,new Rectangle(offset,Height/2-22,max,23),Theme.Text,15,true);
                 Theme.Draw(g,Sub,new Rectangle(offset,Height/2+1,max,21),Theme.Muted,13);
                 if(toggle) {
                     Theme.Box(g,new Rectangle(Width-60,Height/2-12,44,25),12,Selected?Theme.Accent:Theme.Track);
                     Theme.Box(g,new Rectangle(Width-(Selected?38:57),Height/2-9,19,19),9,Selected?Theme.Ink:Color.White);
-                } else if(row || Selected) Theme.Draw(g,Selected?"\uE73E":"\uE76C",new Rectangle(Width-30,0,21,Height),fg,13,false,true,true);
+                } else if(row || Selected) Symbols.Draw(g,Selected?Symbol.Check:Symbol.Next,new Rectangle(Width-30,0,21,Height),fg,16);
             } else {
-                int icon=Glyph.Length==0?0:Text.Length==0?Width:25;
-                int left=0;
-                if(icon>0 && Text.Length>0) using(var f=Theme.Font(14,true))
-                    left=Math.Max(0,(Width-icon-TextRenderer.MeasureText(Text,f).Width)/2);
-                if(icon>0) Theme.Draw(g,Glyph,new Rectangle(left,0,icon,Height),fg,circle?10:16,false,true,true);
-                if(Text.Length>0) Theme.Draw(g,Text,new Rectangle(icon,0,Width-icon,Height),fg,14,true,true);
+                if(Text.Length==0) Symbols.Draw(g,Glyph,ClientRectangle,fg,circle?14:19);
+                else if(Glyph==Symbol.None) Theme.Draw(g,Text,ClientRectangle,fg,14,true,true);
+                else {
+                    // Center the icon and label as one unit, including localized labels.
+                    const int icon=18,gap=8;
+                    using(var f=Theme.Font(14,true)) {
+                        var flags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine;
+                        int w=Math.Min(Width-16-icon-gap,TextRenderer.MeasureText(g,Text,f,Size.Empty,flags).Width);
+                        int left=(Width-w-icon-gap)/2;
+                        Symbols.Draw(g,Glyph,new Rectangle(left,0,icon,Height),fg,icon);
+                        TextRenderer.DrawText(g,Text,f,new Rectangle(left+icon+gap,0,w,Height),fg,
+                            flags|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+                    }
+                }
             }
         }
     }
@@ -201,7 +203,7 @@ namespace Emite {
             var heading=Theme.Label(this,48,5,394,38,title,15,true);
             heading.TextAlign=ContentAlignment.MiddleCenter;
             Theme.Drag(this,heading);
-            var cancel=new Tile(this,450,12,24,24,"\uE711","circle",Close);
+            var cancel=new Tile(this,450,12,24,24,Symbol.Close,"circle",Close);
             cancel.AccessibleName="Close / Cerrar";
             CancelButton=cancel;
         }
@@ -219,13 +221,13 @@ namespace Emite {
                 using(var b=new SolidBrush(selected?Theme.Chosen:Theme.Card)) e.Graphics.FillRectangle(b,e.Bounds);
                 var r=e.Bounds;r.Inflate(-12,0);r.Width-=25;
                 Theme.Draw(e.Graphics,list.Items[e.Index].ToString(),r,Theme.Text,14);
-                if(selected) Theme.Draw(e.Graphics,"\uE73E",new Rectangle(r.Right, r.Top,25,r.Height),Theme.Text,14,false,true,true);
+                if(selected) Symbols.Draw(e.Graphics,Symbol.Check,new Rectangle(r.Right,r.Top,25,r.Height),Theme.Text,17);
             };
             Controls.Add(list);
             return list;
         }
         public Tile Accept(string text,Action action) {
-            var button=new Tile(this,260,Height-60,210,41,"","primary",action);
+            var button=new Tile(this,260,Height-60,210,41,Symbol.None,"primary",action);
             button.Set(text);AcceptButton=button;
             return button;
         }

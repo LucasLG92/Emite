@@ -6,7 +6,7 @@
 
 ### In development on main
 
-- Use the sun and moon next to Emite to switch between light and dark Obsidian, even during a session. The choice is saved on this PC.
+- Use the sun and moon next to Emite to switch between light and dark Obsidian, even during a session. The choice is saved on this PC. Use Tab to focus the selected theme or source, then use the arrow keys to change it. Choosing a source type leaves capture off until you confirm.
 - **Choose window** or **Choose screen** opens the picker. For windows, type part of the title to filter. Press ↓ to select the first match. Changing the query clears your selection. Select the exact source to enable **Share**. Refreshing clears the selection. **F1** opens the shortcut guide.
 - **Privacy** hides your screen. **Freeze** holds the last frame. Both pause stream audio and preserve your mute preference. Windows manages Miracast sound separately.
 
@@ -55,7 +55,7 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ### En desarrollo en main
 
-- Usa el sol y la luna junto a Emite para elegir Obsidian claro u oscuro, incluso durante la emisión. El tema se guarda en este equipo.
+- Usa el sol y la luna junto a Emite para elegir Obsidian claro u oscuro, incluso durante la emisión. El tema se guarda en este equipo. Pulsa Tab para llegar al tema o al tipo de fuente seleccionado y usa las flechas para cambiarlo. La captura sigue desactivada hasta que confirmes la fuente.
 - **Elegir ventana** o **Elegir pantalla** abre el selector. Para buscar una ventana, escribe parte del título y pulsa ↓ para seleccionar el primer resultado. Cambiar la búsqueda borra la selección. Selecciona la fuente exacta para habilitar **Compartir**. Al actualizar la lista se borra la selección. **F1** abre la guía de atajos.
 - **Privacidad** oculta la pantalla. **Congelar** mantiene la última imagen. Las dos opciones pausan el audio de la emisión y conservan tu ajuste de silencio. Windows gestiona por separado el sonido de Miracast.
 

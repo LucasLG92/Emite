@@ -22,9 +22,17 @@ namespace Emite {
             check(start.Text=="Elegir ventana" && window.AccessibleRole==AccessibleRole.RadioButton &&
                   window.AccessibilityObject.State.HasFlag(AccessibleStates.Checked) &&
                   !audio.AccessibilityObject.State.HasFlag(AccessibleStates.Checked),"Accessible source choice and next step");
+            check(darkChoice.TabStop && !lightChoice.TabStop && window.TabStop && !screen.TabStop,
+                  "Only the selected member of each radio pair is a tab stop");
+            var navigate=typeof(Tile).GetMethod("ProcessDialogKey",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            navigate.Invoke(window,new object[]{Keys.Down});
+            check(full && screen.Focused && screen.TabStop && !window.TabStop && start.Text=="Elegir pantalla",
+                  "Arrow selects the adjacent source without starting capture");
+            navigate.Invoke(screen,new object[]{Keys.Up});
             appearanceFile=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"),"appearance.txt");
             try {
-                lightChoice.PerformClick();
+                navigate.Invoke(darkChoice,new object[]{Keys.Left});
+                check(lightChoice.Focused && lightChoice.TabStop && !darkChoice.TabStop,"Theme keyboard navigation follows selection");
                 check(Theme.Light && ReadAppearance(appearanceFile) && lightChoice.Selected &&
                       BackColor.R>245 && Theme.Text.R<40 && window.Selected,"Light Obsidian persists without changing source");
                 darkChoice.PerformClick();
@@ -111,6 +119,14 @@ namespace Emite {
                 check(resources.Visible && meter.Read(0,session.WorkerHandle).Contains("RAM ") &&
                       meter.Read(1000,session.WorkerHandle).Contains("%"),"CPU and memory in live view");
                 check(!home.Visible && live.Visible && start.Text=="Stop sharing","Session controls");
+                check(privacy.Glyph==Symbol.Hide && freeze.Glyph==Symbol.Pause && zoom.Glyph==Symbol.ZoomIn,
+                      "Live symbols show the next action");
+                copiedUntil=1000;
+                UpdateCopyAction();
+                check(copy.Glyph==Symbol.Check && copy.Text=="Link copied","Copy feedback shows a tick");
+                copiedUntil=0;
+                UpdateCopyAction();
+                check(copy.Glyph==Symbol.Copy,"Copy feedback resets");
                 var originalSession=session;
                 lightChoice.PerformClick();
                 check(Theme.Light && session==originalSession && live.Visible && qr.BackColor==Color.White &&
@@ -124,6 +140,7 @@ namespace Emite {
                 check(paused && !zoom.Enabled && clock.Interval==500 && freeze.Text=="Resume","Freeze disables zoom and slows polling");
                 privacy.PerformClick();
                 check(hidden && !paused && !freeze.Enabled,"Privacy replaces frozen image");
+                check(privacy.Glyph==Symbol.Show && help.GetToolTip(privacy).StartsWith("Show"),"Privacy action and tooltip change together");
                 Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.A));
                 check(muted && !mute.Enabled && description.Text.Contains("Muted"),"Privacy locks audio shortcut");
                 privacy.PerformClick();
@@ -131,6 +148,7 @@ namespace Emite {
                 mute.PerformClick();
                 check(!muted && !mute.Selected,"Unmute from session controls");
                 freeze.PerformClick();
+                check(freeze.Glyph==Symbol.Resume && help.GetToolTip(freeze).StartsWith("Resume"),"Frozen state offers resume");
                 check(!muted && !mute.Enabled && description.Text.Contains("Muted"),"Frozen video reports silenced audio");
                 freeze.PerformClick();
                 check(!muted && mute.Enabled && description.Text.Contains("With audio"),"Live audio restored after freeze");
@@ -139,6 +157,7 @@ namespace Emite {
                     sheet.Controls.OfType<Tile>().Single(x=>x.AccessibleName=="Top right").PerformClick();
                 }));
                 zoneButton.PerformClick();
+                check(zoom.Glyph==Symbol.ZoomOut,"Magnified view offers zoom out");
                 check(large && zoomZone==2 && liveSource.Text.Contains("Top right"),"Choose a zoom area");
                 Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.Right));
                 check(zoomZone==2,"Pan stops at the right edge");
@@ -310,8 +329,35 @@ namespace Emite {
             }
         }
 
+        static void CheckSymbols() {
+            // Reserve a margin around each icon to detect overflow at actual button sizes.
+            foreach(int size in new[]{18,21}) {
+                using(var bitmap=new Bitmap(size+8,size+8))
+                using(var g=Graphics.FromImage(bitmap)) {
+                    foreach(Symbol name in Enum.GetValues(typeof(Symbol))) {
+                        if(name==Symbol.None) continue;
+                        g.Clear(Color.White);
+                        Symbols.Draw(g,name,new Rectangle(4,4,size,size),Color.Black,size);
+                        int ink=0;
+                        for(int y=0;y<bitmap.Height;y++)
+                            for(int x=0;x<bitmap.Width;x++) {
+                                if(bitmap.GetPixel(x,y).R>190) continue;
+                                if(x<4 || y<4 || x>=4+size || y>=4+size)
+                                    throw new Exception("Symbol exceeds bounds: "+name);
+                                ink++;
+                            }
+                        if(ink<8) throw new Exception("Blank symbol: "+name);
+                        if(name==Symbol.Moon && bitmap.GetPixel(4+size*2/3,4+size/3).R<240)
+                            throw new Exception("Moon cutout is obscured");
+                    }
+                }
+                Check(true,"All symbols stay visible and inside their bounds at "+size+" px");
+            }
+        }
+
         public static int Run() {
             try {
+                CheckSymbols();
                 var pace=new CapturePace();
                 int normal=0,eco=0,slides=0;
                 for(int i=0;i<100;i++) if(pace.Due()) {normal++;pace.Recorded(true,false);}
