@@ -56,6 +56,7 @@ namespace Emite {
     sealed class Tile : Button {
         internal string Glyph="",Sub="",Style="";
         internal bool Selected;
+        internal int? GridZone;
         bool hover;
         internal Action Run;
         public Tile(Control parent,int x,int y,int w,int h,string glyph,string style,Action action) {
@@ -83,15 +84,22 @@ namespace Emite {
             g.Clear(BackColor);
             bool row=Style=="row", choice=Style=="choice", toggle=Style=="switch";
             bool primary=Style=="primary", stop=Style=="stop", circle=Style=="circle";
-            var fg=primary?Theme.Ink:stop?Theme.Red:Theme.Text;
+            var fg=primary || Style=="accent"?Theme.Ink:stop?Theme.Red:Theme.Text;
             var fill=primary?Theme.Text:stop?Theme.Danger:Selected && !toggle?Theme.Chosen:
                 row||Style=="plain"?BackColor:choice||toggle?Theme.Card:Theme.Dim;
+            if(Style=="accent") fill=Color.FromArgb(130,238,211);
             if(!Enabled) {fg=Theme.Muted;fill=Theme.Card;}
             else if(hover) fill=primary?Color.White:ControlPaint.Light(fill,0.12f);
             Color? stroke=choice && Selected?Color.FromArgb(132,132,132):choice||toggle?(Color?)Theme.Line:null;
             if(Focused && ShowFocusCues) stroke=Theme.Text;
             Theme.Box(g,ClientRectangle,circle?Height/2-1:9,fill,stroke);
-            if(row||choice||toggle) {
+            if(GridZone.HasValue) {
+                for(int i=0;i<9;i++) {
+                    var color=!Enabled?Color.DimGray:GridZone==i?Color.FromArgb(130,238,211):
+                              GridZone<0?Theme.Text:Color.Gray;
+                    Theme.Box(g,new Rectangle(13+(i%3)*7,13+(i/3)*7,6,6),1,color);
+                }
+            } else if(row||choice||toggle) {
                 int offset=row?56:46;
                 if(Selected && !toggle) Theme.Box(g,new Rectangle(1,4,3,Height-8),1,Theme.Text);
                 if(row) Theme.Box(g,new Rectangle(13,Height/2-16,32,32),7,Selected?Color.FromArgb(80,80,80):Theme.Dim);

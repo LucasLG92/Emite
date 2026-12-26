@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../nd-projection-card.h"
+#include "../nd-scale-cache.h"
 
 static void
 wait_for_corner (GstAppSink *sink, gboolean white, GstClockTime *last_pts)
@@ -283,6 +284,90 @@ send_picture (GstElement *input, GstElement *sink, guint frame, guint8 center, g
 }
 
 static void
+zoom_regions (void)
+{
+  NdProjectionCard *card = nd_projection_card_new ();
+  g_autoptr(GstElement) pipeline = gst_pipeline_new (NULL);
+  GstElement *src = gst_element_factory_make ("appsrc", NULL);
+  g_autoptr(GstCaps) caps = gst_caps_from_string ("video/x-raw,format=BGRx,width=64,height=48,framerate=30/1");
+  g_object_set (src, "caps", caps, "format", GST_FORMAT_TIME, NULL);
+  GstElement *video = nd_projection_card_wrap (card, src, 30);
+  GstElement *out = gst_parse_bin_from_description (
+    "videoconvertscale name=resize ! video/x-raw,format=BGRx,width=64,height=48 ! appsink name=remote sync=false",
+    TRUE, NULL);
+  g_autoptr(GstElement) sink = gst_bin_get_by_name (GST_BIN (out), "remote");
+  g_autoptr(GstElement) resize = gst_bin_get_by_name (GST_BIN (out), "resize");
+  nd_scale_cache_attach (resize);
+  gst_bin_add_many (GST_BIN (pipeline), video, out, NULL);
+  g_assert_true (gst_element_link (video, out));
+  gst_element_set_state (pipeline, GST_STATE_PLAYING);
+
+  /* Pan over one stationary capture. All nine views have identical caps. */
+  g_autoptr(GstBuffer) input = gst_buffer_new_allocate (NULL, 64 * 48 * 4, NULL);
+  for (int y = 0; y < 48; y++)
+    for (int x = 0; x < 4; x++)
+      gst_buffer_memset (input, (y * 64 + x * 16) * 4, 10 + 15 * (x + 4 * (y / 12)), 16 * 4);
+  nd_scale_cache_tag_frame (input);
+  for (guint i = 0; i < 11; i++)
+    {
+      if (i == 9)
+        g_assert_true (nd_projection_card_freeze (card));
+      if (i == 10)
+        nd_projection_card_resume (card);
+      nd_projection_card_set_region (card, i < 9 ? i + 1 : 1);
+      GstBuffer *copy = gst_buffer_copy (input);
+      GST_BUFFER_PTS (copy) = gst_util_uint64_scale (i, GST_SECOND, 30);
+      GST_BUFFER_DURATION (copy) = GST_SECOND / 30;
+      g_assert_cmpint (gst_app_src_push_buffer (GST_APP_SRC (src), copy), ==, GST_FLOW_OK);
+      g_autoptr(GstSample) sample = gst_app_sink_try_pull_sample (GST_APP_SINK (sink), 2 * GST_SECOND);
+      g_assert_nonnull (sample);
+      guint8 value;
+      g_assert_cmpuint (gst_buffer_extract (gst_sample_get_buffer (sample), 0, &value, 1), ==, 1);
+      guint zone = i == 9 ? 8 : i == 10 ? 0 : i;
+      g_assert_cmpuint (value, ==, 10 + 15 * (zone % 3 + 4 * (zone / 3)));
+    }
+  gst_element_set_state (pipeline, GST_STATE_NULL);
+  nd_projection_card_unref (card);
+}
+
+static void
+shared_pause (void)
+{
+  NdProjectionCard *display = nd_projection_card_new ();
+  NdProjectionCard *audience = nd_projection_card_new ();
+  g_assert_true (nd_projection_card_pause_pair (display, audience));
+  g_autoptr(GstElement) pipeline = gst_pipeline_new (NULL);
+  GstElement *sinks[2];
+  for (int i = 0; i < 2; i++)
+    {
+      GstElement *src = gst_element_factory_make ("videotestsrc", NULL);
+      g_object_set (src, "is-live", TRUE, NULL);
+      GstElement *video = nd_projection_card_wrap (i ? audience : display, src, 30);
+      sinks[i] = gst_element_factory_make ("appsink", NULL);
+      g_object_set (sinks[i], "sync", FALSE, "max-buffers", 1u, "drop", TRUE, NULL);
+      gst_bin_add_many (GST_BIN (pipeline), video, sinks[i], NULL);
+      g_assert_true (gst_element_link (video, sinks[i]));
+    }
+  gst_element_set_state (pipeline, GST_STATE_PLAYING);
+  g_autoptr(GstSample) a = gst_app_sink_try_pull_sample (GST_APP_SINK (sinks[0]), 2 * GST_SECOND);
+  g_autoptr(GstSample) b = gst_app_sink_try_pull_sample (GST_APP_SINK (sinks[1]), 2 * GST_SECOND);
+  g_assert_nonnull (a);
+  g_assert_nonnull (b);
+  GstBuffer *first = gst_sample_get_buffer (a);
+  GstBuffer *second = gst_sample_get_buffer (b);
+  g_assert_cmpuint (gst_buffer_get_size (first), ==, 1280 * 720 * 4);
+  g_assert_true (first != second);
+  g_assert_true (gst_buffer_peek_memory (first, 0) == gst_buffer_peek_memory (second, 0));
+  nd_projection_card_resume (display);
+  g_autoptr(GBytes) paused = NULL;
+  g_assert_true (nd_projection_card_show (audience, "http://127.0.0.1/demo", "localhost:8787", "0123", &paused));
+  g_assert_cmpuint (png_pixel (paused, 90, 145), <, 55);
+  gst_element_set_state (pipeline, GST_STATE_NULL);
+  nd_projection_card_unref (display);
+  nd_projection_card_unref (audience);
+}
+
+static void
 zoom_freeze (void)
 {
   NdProjectionCard *card = nd_projection_card_new ();
@@ -332,6 +417,8 @@ main (int argc, char **argv)
   gst_init (&argc, &argv);
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/emite/proyeccion/zoom-congelar", zoom_freeze);
+  g_test_add_func ("/emite/proyeccion/zonas-zoom", zoom_regions);
+  g_test_add_func ("/emite/proyeccion/privacidad-compartida", shared_pause);
   g_test_add_func ("/emite/proyeccion/mostrar-y-volver", round_trip);
   g_test_add_func ("/emite/proyeccion/privacidad-video", privacy_video);
   g_test_add_func ("/emite/proyeccion/privacidad-audio", privacy_audio);

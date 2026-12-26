@@ -29,7 +29,7 @@ For browser-only sessions, select **Compartir por enlace** instead of a display.
 
 Press `Ctrl + Shift + M` to open **Mini**. Closing the toolbar restores the main window. The [keyboard shortcuts](../README.md#classroom-controls) work when an Emite window has focus.
 
-- **Zoom 2×** enlarges the center without changing desktop resolution. Middle-click over Emite to toggle it. Zoom is unavailable while paused or showing the QR code.
+- **Zoom 2×** enlarges the center without changing desktop resolution. Middle-click over Emite to toggle it. In builds from `main`, open the grid beside Zoom to choose a different area. Move with `Ctrl + Shift + arrows` or recenter with `Ctrl + Shift + Home`. Zoom is unavailable while paused or showing the QR code.
 - **Congelar** holds the last available frame and mutes audio. If a frame cannot be held, the output shows a neutral card. Temporary HLS segments can contain the frozen frame. Choose **Reanudar** to resume or **Ocultar** to hide the frame.
 - **Privacidad** shows a neutral card and mutes audio. Capture continues and buffered frames may still play. Verify the output before opening private material. Stop sharing if the AirPlay engine cannot hide the output.
 - **Cambiar de ventana** is available for single-window Miracast and native Google Cast sessions without secondary viewers. Choose the new window in the portal and resume manually. Cancelling leaves the previous window paused. With multiple outputs, stop and start again.

@@ -59,13 +59,33 @@ namespace Emite {
                 Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.A));
                 check(muted && mute.Selected && mute.Text=="Unmute stream","Live mute shortcut");
                 freeze.PerformClick();
-                check(paused && !zoom.Enabled && freeze.Text=="Resume","Freeze disables zoom");
+                check(paused && !zoom.Enabled && clock.Interval==500 && freeze.Text=="Resume","Freeze disables zoom and slows polling");
                 privacy.PerformClick();
                 check(hidden && !paused && !freeze.Enabled,"Privacy replaces frozen image");
                 privacy.PerformClick();
-                check(!hidden && zoom.Enabled && freeze.Enabled && muted,"Resume presentation without changing mute");
+                check(!hidden && zoom.Enabled && freeze.Enabled && muted && clock.Interval==100,"Resume presentation without changing mute");
                 mute.PerformClick();
                 check(!muted && !mute.Selected,"Unmute from session controls");
+                BeginInvoke(new Action(delegate {
+                    var sheet=Application.OpenForms.OfType<Sheet>().Single();
+                    sheet.Controls.OfType<Tile>().Single(x=>x.AccessibleName=="Top right").PerformClick();
+                }));
+                zoneButton.PerformClick();
+                check(large && zoomZone==2 && liveSource.Text.Contains("Top right"),"Choose a zoom area");
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.Right));
+                check(zoomZone==2,"Pan stops at the right edge");
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.Down));
+                check(zoomZone==5,"Pan down without resetting zoom");
+                freeze.PerformClick();
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.Home));
+                check(zoomZone==5 && !zoneButton.Enabled,"Frozen area cannot move");
+                privacy.PerformClick();
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.Left));
+                check(hidden && zoomZone==5 && !zoneButton.Enabled,"Privacy blocks zoom shortcuts");
+                privacy.PerformClick();
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.Home));
+                check(large && zoomZone==Viewport.Center,"Center zoom from the keyboard");
+                zoom.PerformClick();
                 string invitation=session.Url;
                 source=Emite.Capture.ForTestWindow(Handle);
                 var previousSource=source;
@@ -130,8 +150,8 @@ namespace Emite {
                 session=new Session(IPAddress.Loopback);
                 Render();
                 TickFrame();
-                check(standby && pending==null && !freeze.Enabled && !mute.Visible,
-                      "Silent link skips capture until a viewer requests frames");
+                check(standby && pending==null && clock.Interval==250 && !freeze.Enabled && !mute.Visible,
+                      "Silent link slows polling and skips capture until a viewer requests frames");
                 ChangeAccess(true);
                 var firstUrl=session.Url;
                 BeginInvoke(new Action(delegate {accessSheet.Close();}));
@@ -276,6 +296,31 @@ namespace Emite {
                     g.FillRectangle(Brushes.Navy,4,8,2,2);
                     var regular=Session.Encode(test,false);
                     var zoom=Session.Encode(test,true);
+                    using(var grid=new Bitmap(400,320))
+                    using(var paint=Graphics.FromImage(grid)) {
+                        for(int i=0;i<16;i++)
+                            using(var fill=new SolidBrush(Color.FromArgb(8+15*i,8+15*i,8+15*i)))
+                                paint.FillRectangle(fill,(i%4)*100,(i/4)*80,100,80);
+                        var regionCache=new SlideCache();
+                        for(int i=0;i<9;i++) {
+                            var view=new Viewport(grid.Size,true,i);
+                            using(var cropped=grid.Clone(view.Region,grid.PixelFormat))
+                            using(var display=new Bitmap(new MemoryStream(regionCache.Encode(cropped,view))))
+                            using(var window=new Bitmap(new MemoryStream(regionCache.Encode(grid,view)))) {
+                                int expected=8+15*(i%3+4*(i/3));
+                                Check(display.Size==grid.Size && window.Size==grid.Size &&
+                                      Math.Abs(display.GetPixel(20,20).R-expected)<5 &&
+                                      Math.Abs(window.GetPixel(20,20).R-expected)<5,
+                                      "Monitor and window zoom area "+(i+1));
+                            }
+                        }
+                    }
+                    var odd=new Viewport(new Size(1921,1081),true,8);
+                    Check(odd.Region.Right==1921 && odd.Region.Bottom==1081 && odd.Output.Width==1280,
+                          "Odd-sized displays retain the bottom-right edge");
+                    var screen=new Viewport(new Size(3840,2160),true);
+                    Check(screen.Region.Size==new Size(1920,1080) && screen.Output==new Size(1280,720),
+                          "4K zoom reads one quarter of the screen and preserves output resolution");
                     using(var image=new Bitmap(new MemoryStream(regular)))
                         Check(image.Width==1280 && image.Height==720 && image.GetPixel(10,10).B>80,"Fit");
                     using(var image=new Bitmap(new MemoryStream(zoom)))

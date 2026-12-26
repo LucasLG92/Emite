@@ -17,6 +17,9 @@ void nd_projection_card_hide (NdProjectionCard *card);
  * restores each previous mute; destroying a paused card leaves audio muted. */
 gboolean nd_projection_card_can_zoom (NdProjectionCard *card);
 void nd_projection_card_set_zoom (NdProjectionCard *card, gboolean enabled);
+/* Row-major positions 1..9, 5 for centre, 0 to show the full frame. */
+void nd_projection_card_set_region (NdProjectionCard *card, guint region);
+gboolean nd_projection_card_pause_pair (NdProjectionCard *first, NdProjectionCard *second);
 gboolean nd_projection_card_freeze (NdProjectionCard *card);
 gboolean nd_projection_card_pause (NdProjectionCard *card);
 void nd_projection_card_resume (NdProjectionCard *card);

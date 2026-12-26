@@ -17,6 +17,26 @@ nd_scale_cache_tag_frame (GstBuffer *frame)
   gst_buffer_add_reference_timestamp_meta (frame, capture_reference (), gst_util_get_timestamp (), GST_CLOCK_TIME_NONE);
 }
 
+/* A pan changes the pixels without changing caps or the PipeWire frame.
+ * Give the derived view its own identity. Repeated copies still share it. */
+GstBuffer *
+nd_scale_cache_crop (GstBuffer *buffer, GstClockTime *original_id, GstClockTime *cropped_id)
+{
+  GstReferenceTimestampMeta *meta = gst_buffer_get_reference_timestamp_meta (buffer, capture_reference ());
+  if (!meta)
+    return buffer;
+  if (meta->timestamp != *original_id)
+    {
+      *original_id = meta->timestamp;
+      *cropped_id = gst_util_get_timestamp ();
+    }
+  buffer = gst_buffer_make_writable (buffer);
+  meta = gst_buffer_get_reference_timestamp_meta (buffer, capture_reference ());
+  if (meta)
+    meta->timestamp = *cropped_id;
+  return buffer;
+}
+
 static GstPadProbeReturn
 mark_frame (GstPad *pad, GstPadProbeInfo *probe, gpointer data)
 {

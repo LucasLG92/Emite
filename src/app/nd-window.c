@@ -216,7 +216,9 @@ struct _NdWindow
   GKeyFile *options;
   char *options_path;
   AdwSwitchRow *battery, *remember_audio;
-  gboolean on_battery, paused, frozen, zoomed;
+  gboolean on_battery, paused, frozen;
+  guint zoom_region;
+  GtkMenuButton *region_button, *mini_region;
   GtkWidget *zoom_button, *hold_button, *mini_zoom, *mini_hold;
   NdTray *tray;
   GtkWidget *pause_button, *mini_button, *change_button, *monitor_toggle;
@@ -430,10 +432,10 @@ refresh_metrics (gpointer data)
       (GDK_IS_TOPLEVEL (surface) && (gdk_toplevel_get_state (GDK_TOPLEVEL (surface)) & GDK_TOPLEVEL_STATE_MINIMIZED)))
     return G_SOURCE_CONTINUE;
   gint64 now = g_get_monotonic_time ();
-  if (self->zoomed && !self->paused && self->projection && self->audience_privacy &&
+  if (self->zoom_region && !self->paused && self->projection && self->audience_privacy &&
       (!nd_projection_card_can_zoom (self->projection) || !nd_projection_card_can_zoom (self->audience_privacy)))
     {
-      self->zoomed = FALSE;
+      self->zoom_region = 0;
       nd_projection_card_set_zoom (self->projection, FALSE);
       nd_projection_card_set_zoom (self->audience_privacy, FALSE);
       refresh_controls (self);
@@ -576,14 +578,36 @@ privacy_supported (NdWindow *self)
          (!self->airplay_target || self->airplay_video);
 }
 
+static const char *region_icons[] = { "▦", "↖", "↑", "↗", "←", "⊙", "→", "↙", "↓", "↘" };
+static const char *region_names[] = {
+  "Zona de zoom", "Arriba a la izquierda", "Arriba", "Arriba a la derecha",
+  "Izquierda", "Centro", "Derecha", "Abajo a la izquierda", "Abajo", "Abajo a la derecha"
+};
+
 static void
-update_view_buttons (NdWindow *self, GtkWidget *zoom, GtkWidget *hold, gboolean supported)
+update_view_buttons (NdWindow *self, GtkWidget *zoom, GtkMenuButton *menu, GtkWidget *hold, gboolean supported)
 {
   gtk_widget_set_visible (zoom, supported);
+  gtk_widget_set_visible (GTK_WIDGET (menu), supported);
+  gtk_widget_set_sensitive (GTK_WIDGET (menu), !self->paused && !self->changing && !self->projecting_card);
+  gtk_menu_button_set_label (menu, region_icons[self->zoom_region]);
+  g_autofree char *tip = g_strdup_printf ("Zona de zoom · %s · Ctrl+Mayús+flechas",
+                                         self->zoom_region ? region_names[self->zoom_region] : "Elegir zona");
+  gtk_widget_set_tooltip_text (GTK_WIDGET (menu), tip);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (menu), GTK_ACCESSIBLE_PROPERTY_LABEL, tip, -1);
+  GtkGrid *grid = g_object_get_data (G_OBJECT (menu), "emite-grid");
+  for (guint i = 0; i < 9; i++)
+    {
+      GtkWidget *cell = gtk_grid_get_child_at (grid, i % 3, i / 3);
+      if (self->zoom_region == i + 1)
+        gtk_widget_add_css_class (cell, "suggested-action");
+      else
+        gtk_widget_remove_css_class (cell, "suggested-action");
+    }
   gtk_widget_set_visible (hold, supported);
   gtk_widget_set_sensitive (zoom, !self->paused && !self->changing && !self->projecting_card);
   gtk_widget_set_sensitive (hold, (!self->paused || self->frozen) && !self->changing && !self->projecting_card);
-  gtk_button_set_label (GTK_BUTTON (zoom), self->zoomed ? "Volver a 1×" : "Zoom 2×");
+  gtk_button_set_label (GTK_BUTTON (zoom), self->zoom_region ? "Volver a 1×" : "Zoom 2×");
   gtk_button_set_label (GTK_BUTTON (hold), self->frozen ? "Reanudar" : "Congelar");
   gtk_widget_set_tooltip_text (zoom, "Ampliar el centro o volver al tamaño normal · Clic central o Ctrl+Mayús+Z");
   gtk_widget_set_tooltip_text (hold, "Dejar la última imagen fija y silenciar el audio · Ctrl+Mayús+F");
@@ -595,7 +619,7 @@ refresh_controls (NdWindow *self)
   gboolean active = session_live (self);
   gboolean supported = privacy_supported (self);
   const char *text = self->frozen ? "Ocultar" : self->paused ? "Reanudar" : "Privacidad";
-  update_view_buttons (self, self->zoom_button, self->hold_button, supported);
+  update_view_buttons (self, self->zoom_button, self->region_button, self->hold_button, supported);
   gtk_widget_set_visible (self->pause_button, supported);
   gtk_widget_set_visible (self->mini_button, active);
   gtk_widget_set_sensitive (self->pause_button, !self->changing);
@@ -607,13 +631,15 @@ refresh_controls (NdWindow *self)
                           self->capture_output == XDP_OUTPUT_WINDOW);
   gtk_widget_set_sensitive (self->change_button, !self->changing && !self->frozen);
   gtk_widget_set_sensitive (self->mini_button, !self->changing);
+  g_autofree char *zoom_title = self->zoom_region ?
+    g_strdup_printf ("Zoom 2× · %s", region_names[self->zoom_region]) : NULL;
   if (active)
     gtk_label_set_text (self->session_heading, self->frozen ? "Imagen fija · audio silenciado" :
                         self->paused ? "En pausa · imagen y audio ocultos" :
-                        self->zoomed && !self->projecting_card ? "Emisión en curso · zoom 2×" : self->normal_heading);
+                        self->zoom_region && !self->projecting_card ? zoom_title : self->normal_heading);
   if (self->mini)
     {
-      update_view_buttons (self, self->mini_zoom, self->mini_hold, supported);
+      update_view_buttons (self, self->mini_zoom, self->mini_region, self->mini_hold, supported);
       gtk_widget_set_visible (GTK_WIDGET (self->mini_pause), supported);
       gtk_widget_set_sensitive (GTK_WIDGET (self->mini_pause), !self->changing);
       gtk_button_set_label (self->mini_pause, text);
@@ -636,7 +662,7 @@ privacy_clicked (GtkButton *button, NdWindow *self)
     }
   else
     {
-      if (!nd_projection_card_pause (self->projection) || !nd_projection_card_pause (self->audience_privacy))
+      if (!nd_projection_card_pause_pair (self->projection, self->audience_privacy))
         {
           session_button_clicked (NULL, self);
           adw_toast_overlay_add_toast (self->toasts, adw_toast_new ("No se pudo ocultar la imagen. Emisión detenida."));
@@ -653,20 +679,80 @@ privacy_clicked (GtkButton *button, NdWindow *self)
 }
 
 static void
-zoom_clicked (GtkButton *button, NdWindow *self)
+set_zoom_region (NdWindow *self, guint region)
 {
   if (!privacy_supported (self) || self->paused || self->changing || self->projecting_card)
     return;
-  if (!self->zoomed && (!nd_projection_card_can_zoom (self->projection) ||
-                       !nd_projection_card_can_zoom (self->audience_privacy)))
+  if (region && (!nd_projection_card_can_zoom (self->projection) ||
+                 !nd_projection_card_can_zoom (self->audience_privacy)))
     {
       adw_toast_overlay_add_toast (self->toasts, adw_toast_new ("El formato de captura no admite zoom."));
       return;
     }
-  self->zoomed = !self->zoomed;
-  nd_projection_card_set_zoom (self->projection, self->zoomed);
-  nd_projection_card_set_zoom (self->audience_privacy, self->zoomed);
+  if (self->zoom_region == region)
+    return;
+  self->zoom_region = region;
+  nd_projection_card_set_region (self->projection, region);
+  nd_projection_card_set_region (self->audience_privacy, region);
   refresh_controls (self);
+}
+
+static void
+zoom_clicked (GtkButton *button, NdWindow *self)
+{
+  set_zoom_region (self, self->zoom_region ? 0 : 5);
+}
+
+static void
+move_zoom (NdWindow *self, int dx, int dy)
+{
+  int index = self->zoom_region ? self->zoom_region - 1 : 4;
+  int x = CLAMP (index % 3 + dx, 0, 2);
+  int y = CLAMP (index / 3 + dy, 0, 2);
+  set_zoom_region (self, 1 + x + 3 * y);
+}
+
+static void
+region_clicked (GtkButton *button, NdWindow *self)
+{
+  GtkWidget *popover = gtk_widget_get_ancestor (GTK_WIDGET (button), GTK_TYPE_POPOVER);
+  guint region = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (button), "emite-region"));
+  gtk_popover_popdown (GTK_POPOVER (popover));
+  set_zoom_region (self, region);
+}
+
+static GtkMenuButton *
+region_menu (NdWindow *self)
+{
+  GtkMenuButton *menu = GTK_MENU_BUTTON (gtk_menu_button_new ());
+  GtkWidget *popover = gtk_popover_new ();
+  GtkWidget *grid = gtk_grid_new ();
+  gtk_grid_set_row_spacing (GTK_GRID (grid), 5);
+  gtk_grid_set_column_spacing (GTK_GRID (grid), 5);
+  gtk_grid_set_column_homogeneous (GTK_GRID (grid), TRUE);
+  for (guint i = 0; i < 9; i++)
+    {
+      GtkWidget *cell = gtk_button_new_with_label (region_icons[i + 1]);
+      gtk_widget_set_size_request (cell, 62, 44);
+      gtk_widget_set_tooltip_text (cell, region_names[i + 1]);
+      gtk_accessible_update_property (GTK_ACCESSIBLE (cell), GTK_ACCESSIBLE_PROPERTY_LABEL, region_names[i + 1], -1);
+      g_object_set_data (G_OBJECT (cell), "emite-region", GUINT_TO_POINTER (i + 1));
+      g_signal_connect_object (cell, "clicked", G_CALLBACK (region_clicked), self, 0);
+      gtk_grid_attach (GTK_GRID (grid), cell, i % 3, i / 3, 1, 1);
+    }
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 9);
+  GtkWidget *heading = gtk_label_new ("Zona de zoom 2×");
+  gtk_widget_add_css_class (heading, "heading");
+  gtk_box_append (GTK_BOX (box), heading);
+  gtk_box_append (GTK_BOX (box), grid);
+  GtkWidget *tip = gtk_label_new ("Mover · Ctrl+Mayús+flechas");
+  gtk_widget_add_css_class (tip, "dim-label");
+  gtk_widget_add_css_class (tip, "caption");
+  gtk_box_append (GTK_BOX (box), tip);
+  g_object_set_data (G_OBJECT (menu), "emite-grid", grid);
+  gtk_popover_set_child (GTK_POPOVER (popover), box);
+  gtk_menu_button_set_popover (menu, popover);
+  return menu;
 }
 
 static void
@@ -695,8 +781,12 @@ hold_clicked (GtkButton *button, NdWindow *self)
    * never become the frozen frame just because a viewer connected late. */
   gboolean screen = nd_projection_card_freeze (self->projection);
   gboolean audience = nd_projection_card_freeze (self->audience_privacy);
-  if ((!screen && !nd_projection_card_pause (self->projection)) ||
-      (!audience && !nd_projection_card_pause (self->audience_privacy)))
+  gboolean safe = screen && audience;
+  if (!screen && !audience)
+    safe = nd_projection_card_pause_pair (self->projection, self->audience_privacy);
+  else if (!safe)
+    safe = nd_projection_card_pause (screen ? self->audience_privacy : self->projection);
+  if (!safe)
     {
       session_button_clicked (NULL, self);
       adw_toast_overlay_add_toast (self->toasts, adw_toast_new ("No se pudo fijar la imagen. Emisión detenida."));
@@ -716,20 +806,24 @@ view_buttons (NdWindow *self, gboolean mini)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
   GtkWidget *zoom = gtk_button_new ();
+  GtkMenuButton *menu = region_menu (self);
   GtkWidget *hold = gtk_button_new ();
   if (mini)
     {
       self->mini_zoom = zoom;
+      self->mini_region = menu;
       self->mini_hold = hold;
     }
   else
     {
       self->zoom_button = zoom;
+      self->region_button = menu;
       self->hold_button = hold;
     }
   g_signal_connect_object (zoom, "clicked", G_CALLBACK (zoom_clicked), self, 0);
   g_signal_connect_object (hold, "clicked", G_CALLBACK (hold_clicked), self, 0);
   gtk_box_append (GTK_BOX (box), zoom);
+  gtk_box_append (GTK_BOX (box), GTK_WIDGET (menu));
   gtk_box_append (GTK_BOX (box), hold);
   return box;
 }
@@ -760,6 +854,11 @@ classroom_key (GtkEventControllerKey *controller, guint key, guint code, GdkModi
   switch (gdk_keyval_to_lower (key))
     {
     case GDK_KEY_z: zoom_clicked (NULL, self); break;
+    case GDK_KEY_Left: move_zoom (self, -1, 0); break;
+    case GDK_KEY_Right: move_zoom (self, 1, 0); break;
+    case GDK_KEY_Up: move_zoom (self, 0, -1); break;
+    case GDK_KEY_Down: move_zoom (self, 0, 1); break;
+    case GDK_KEY_Home: set_zoom_region (self, 5); break;
     case GDK_KEY_f: hold_clicked (NULL, self); break;
     case GDK_KEY_p:
       if (!privacy_supported (self))
@@ -1032,7 +1131,8 @@ end_session (NdWindow *self, const char *reason)
   cancel_change (self);
   if (self->mini)
     restore_main (self);
-  self->paused = self->frozen = self->zoomed = FALSE;
+  self->paused = self->frozen = FALSE;
+  self->zoom_region = 0;
   if (self->tray)
     nd_tray_update (self->tray, FALSE, FALSE, FALSE);
   g_clear_handle_id (&self->trim_idle, g_source_remove);
@@ -1694,6 +1794,9 @@ replacement_started (GObject *object, GAsyncResult *result, gpointer data)
   g_signal_connect_object (self->session, "closed", G_CALLBACK (capture_session_closed), self, 0);
   g_clear_object (&self->change_request);
   self->changing = FALSE;
+  self->zoom_region = 0;
+  nd_projection_card_set_zoom (self->projection, FALSE);
+  nd_projection_card_set_zoom (self->audience_privacy, FALSE);
   refresh_controls (self);
   nd_session_log_write (self->log, "CAPTURA cambio de ventana autorizado");
   adw_toast_overlay_add_toast (self->toasts, adw_toast_new ("Nueva ventana seleccionada. Pulsa Reanudar para mostrarla."));

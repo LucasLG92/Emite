@@ -9,6 +9,25 @@ using System.Text;
 using System.Windows.Forms;
 
 namespace Emite {
+    // Monitor capture can read just the zoomed rectangle. PrintWindow must
+    // still render its own full bitmap, so the two paths use different inputs
+    // but produce the same output dimensions.
+    struct Viewport {
+        public readonly Rectangle Region;
+        public readonly Size Output;
+        public const int Center=4;
+        public Viewport(Size size,bool zoom,int zone=Center) {
+            if(zone<0 || zone>8) throw new ArgumentOutOfRangeException("zone");
+            int dx=zoom?size.Width/4:0, dy=zoom?size.Height/4:0;
+            Region=new Rectangle(dx*(zone%3),dy*(zone/3),size.Width-2*dx,size.Height-2*dy);
+            double scale=Math.Min(1.0,Math.Min(1280.0/size.Width,800.0/size.Height));
+            Output=new Size(Math.Max(1,(int)(size.Width*scale)),Math.Max(1,(int)(size.Height*scale)));
+        }
+        public Rectangle Input(Bitmap image) {
+            return image.Size==Region.Size?new Rectangle(Point.Empty,Region.Size):Region;
+        }
+    }
+
     // Only used after identical JPEGs have been observed. Keep a single digest
     // and encoded slide, never an extra full-resolution bitmap.
     sealed class SlideCache {
@@ -23,10 +42,14 @@ namespace Emite {
             if(encoded!=null && jpeg==encoded) jpeg=published;
         }
         Size size;
-        bool magnified;
+        Viewport previousView;
 
         public byte[] Encode(Bitmap image,bool zoom) {
-            if(!zoom && image.Width<=1280 && image.Height<=800) return Session.Encode(image,false);
+            return Encode(image,new Viewport(image.Size,zoom));
+        }
+
+        public byte[] Encode(Bitmap image,Viewport view) {
+            if(view.Region.Size==image.Size && image.Size==view.Output) return Session.Encode(image,view);
             var digest=new byte[32];
             var bounds=new Rectangle(Point.Empty,image.Size);
             var bits=image.LockBits(bounds,ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
@@ -35,13 +58,14 @@ namespace Emite {
                 valid=bits.Stride==bounds.Width*4 &&
                     BCryptHash(Sha256,IntPtr.Zero,0,bits.Scan0,checked(bits.Stride*bounds.Height),digest,digest.Length)==0;
             } finally {image.UnlockBits(bits);}
-            if(!valid) return Session.Encode(image,zoom);
-            if(size==image.Size && magnified==zoom && previous!=null && previous.SequenceEqual(digest))
+            if(!valid) return Session.Encode(image,view);
+            if(size==image.Size && previousView.Region==view.Region && previousView.Output==view.Output &&
+               previous!=null && previous.SequenceEqual(digest))
                 return jpeg;
-            jpeg=Session.Encode(image,zoom);
+            jpeg=Session.Encode(image,view);
             previous=digest;
             size=image.Size;
-            magnified=zoom;
+            previousView=view;
             return jpeg;
         }
     }
@@ -89,14 +113,17 @@ namespace Emite {
             return new Capture {handle=window, process=pid};
         }
 
-        public byte[] Read(bool zoom,SlideCache cache=null) {
+        public byte[] Read(bool zoom,SlideCache cache=null,int zone=Viewport.Center) {
             if(display!=null) {
                 foreach(var screen in Screen.AllScreens) {
                     if(screen.DeviceName!=display) continue;
                     var r=screen.Bounds;
-                    using(var image=new Bitmap(r.Width,r.Height)) {
-                        using(var g=Graphics.FromImage(image)) g.CopyFromScreen(r.Location,Point.Empty,r.Size);
-                        return cache==null?Session.Encode(image,zoom):cache.Encode(image,zoom);
+                    var view=new Viewport(r.Size,zoom,zone);
+                    var area=view.Region;
+                    area.Offset(r.Location);
+                    using(var image=new Bitmap(area.Width,area.Height)) {
+                        using(var g=Graphics.FromImage(image)) g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+                        return cache==null?Session.Encode(image,view):cache.Encode(image,view);
                     }
                 }
                 return null;
@@ -114,7 +141,8 @@ namespace Emite {
                     try { if(!PrintWindow(handle,dc,0)) return null; }
                     finally { g.ReleaseHdc(dc); }
                 }
-                return cache==null?Session.Encode(image,zoom):cache.Encode(image,zoom);
+                var view=new Viewport(image.Size,zoom,zone);
+                return cache==null?Session.Encode(image,view):cache.Encode(image,view);
             }
         }
     }

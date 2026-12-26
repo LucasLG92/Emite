@@ -24,6 +24,8 @@ Show one window on the classroom display while keeping your notes on your laptop
 
 ## New on `main` · Windows and Arch Linux
 
+**Zoom into any of nine areas** with the grid next to Zoom. With Emite in focus, press `Ctrl + Shift + arrows` to move and `Ctrl + Shift + Home` to recenter. Zoom changes what viewers see. It does not hide the rest of the source securely. Use **Privacy** for private content.
+
 In the browser, **Take a break** stops downloads on your device. **Rejoin live** returns to the current session. If video falls behind, **Go live** reconnects to the latest feed. Muted video in a hidden tab sleeps after 15 seconds and resumes when you return. A deliberate pause waits for you to rejoin.
 
 Windows shows CPU and RAM below the QR. On Arch Linux, diagnostics now tell you when the link encoder is asleep. These changes are in development and are not included in the stable downloads above.

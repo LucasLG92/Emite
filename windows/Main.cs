@@ -9,7 +9,7 @@ using System.Windows.Forms;
 using QRCoder;
 
 namespace Emite {
-    // The UI clock ticks at 100 ms. Back off on still slides, not on moving video.
+    // Active capture ticks at 100 ms. Back off on still slides, not on moving video.
     sealed class CapturePace {
         int repeats,skip;
         public SlideCache Slides {get; private set;}
@@ -77,7 +77,8 @@ namespace Emite {
         readonly Timer clock=new Timer { Interval=100 };
         readonly Panel home=new Panel(),live=new Panel();
         readonly PictureBox qr=new PictureBox();
-        Tile access;
+        Tile access,zoneButton;
+        int zoomZone=Viewport.Center;
         Label closed;
         Sheet accessSheet;
         readonly Tile[] destinations=new Tile[4];
@@ -255,13 +256,60 @@ namespace Emite {
             status=Theme.Label(live,331,11,380,43,"",23,true);
             liveSource=Theme.Label(live,331,58,381,29,"",14);
             details=Theme.Label(live,331,88,381,56,"",14);
-            zoom=new Tile(live,331,161,182,46,"\uE8A3","",delegate {large=!large;revision++;Render();});
+            zoom=new Tile(live,331,161,130,46,"\uE8A3","",delegate {SetZoom(!large,Viewport.Center);});
+            zoneButton=new Tile(live,467,161,46,46,"","",ChooseZone);
             freeze=new Tile(live,524,161,182,46,"\uE769","",delegate {paused=!paused;session.Freeze(paused);revision++;Render();});
             privacy=new Tile(live,331,217,182,46,"\uED1A","",delegate {SetPrivacy(!hidden);});
             mini=new Tile(live,524,217,182,46,"\uE8A7","",Mini);
             change=new Tile(live,331,273,216,42,"\uE8AB","",ChangeSource);
             ecoLive=new Tile(live,558,273,148,42,"\uE945","",ToggleEco);
             instructions=Theme.Label(live,331,323,378,74,"",14);
+        }
+
+        static readonly string[] ZoneIcons={"↖","↑","↗","←","⊙","→","↙","↓","↘"};
+        static readonly string[] ZonesEs={"Superior izq.","Arriba","Superior der.","Izquierda","Centro","Derecha","Inferior izq.","Abajo","Inferior der."};
+        static readonly string[] ZonesEn={"Top left","Top","Top right","Left","Center","Right","Bottom left","Bottom","Bottom right"};
+
+        string ZoneName(int zone) {return (es?ZonesEs:ZonesEn)[zone];}
+
+        void SetZoom(bool enabled,int zone) {
+            if(session==null || paused || hidden || (large==enabled && zone==zoomZone)) return;
+            large=enabled;
+            zoomZone=zone;
+            pace.Reset();
+            revision++;
+            Render();
+        }
+
+        void MoveZoom(int dx,int dy) {
+            int x=Math.Max(0,Math.Min(2,zoomZone%3+dx));
+            int y=Math.Max(0,Math.Min(2,zoomZone/3+dy));
+            SetZoom(true,3*y+x);
+        }
+
+        void ChooseZone() {
+            if(session==null || paused || hidden) return;
+            var original=session;
+            using(var sheet=new Sheet(T("Zoom area","Zona de zoom"),334)) {
+                Theme.Label(sheet,20,46,450,50,T(
+                    "Choose an area to magnify 2×.\nMove it with Ctrl + Shift + arrows.",
+                    "Elige una zona para ampliarla al doble.\nMuévela con Ctrl + Mayús + flechas."),14);
+                for(int i=0;i<9;i++) {
+                    int zone=i;
+                    var cell=new Tile(sheet,20+i%3*152,109+i/3*58,146,50,"",
+                        large && zoomZone==zone?"accent":"",delegate {
+                            sheet.Tag=zone;sheet.DialogResult=DialogResult.OK;
+                        });
+                    cell.Set(ZoneIcons[i]+"   "+ZoneName(i));
+                    cell.AccessibleName=ZoneName(i);
+                    if(i==zoomZone) sheet.ActiveControl=cell;
+                }
+                var hint=Theme.Label(sheet,20,286,450,30,T(
+                    "Ctrl + Shift + Home centers the zoom","Ctrl + Mayús + Inicio centra el zoom"),13);
+                hint.TextAlign=ContentAlignment.MiddleCenter;
+                if(sheet.ShowDialog(this)==DialogResult.OK && session==original)
+                    SetZoom(true,(int)sheet.Tag);
+            }
         }
 
         void ToggleEco() {
@@ -303,6 +351,14 @@ namespace Emite {
             start.Style=active?"stop":"primary";start.Glyph=active?"\uE71A":"\uE768";
             start.Set(active?T("Stop sharing","Detener emisión"):T("Start sharing","Empezar a compartir"));
             if(!active) return;
+            zoneButton.Set("","",large);
+            zoneButton.GridZone=large?zoomZone:-1;
+            zoneButton.AccessibleName=T("Zoom area","Zona de zoom")+(large?" · "+ZoneName(zoomZone):"");
+            zoneButton.Enabled=!hidden && !paused;
+            // Paused sessions only need to service media and status updates.
+            // Keep the 100 ms cadence for moving content and countdown changes.
+            int interval=countdown!=null?100:hidden || paused?500:standby?250:100;
+            if(clock.Interval!=interval) clock.Interval=interval;
             zoom.Set(large?"Zoom 1×":"Zoom 2×","",large);
             freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
             privacy.Set(hidden?T("Show","Mostrar"):T("Privacy","Privacidad"),"",hidden);
@@ -326,7 +382,8 @@ namespace Emite {
                 mode==0 && !session.IsOpen?T("Link closed","Enlace cerrado"):
                 standby?T("Waiting for viewers","Esperando espectadores"):
                 missing?T("Waiting for source","Esperando la fuente"):T("Sharing","Emitiendo");
-            liveSource.Text=source==null?SourceName:source.ToString();
+            string area=large && !hidden?"2×  ·  "+ZoneName(zoomZone)+"   /   ":"";
+            liveSource.Text=area+(source==null?SourceName:source.ToString());
             instructions.Text=stalled?T("Capture timed out. Restore the source or choose another one. Press Show when ready.",
                 "La captura tardó demasiado. Recupera la fuente o elige otra. Pulsa Mostrar cuando estés listo."):
                 hidden?T("Check your selection above. Press Show to resume. Browser access keeps its current setting.",
@@ -396,6 +453,7 @@ namespace Emite {
             revision++;
             pending=null;
             stalled=large=false;
+            zoomZone=Viewport.Center;
             missing=true;
             Render();
         }
@@ -413,6 +471,7 @@ namespace Emite {
             pace.Reset();
             countdown=null;
             paused=hidden=large=missing=stalled=muted=standby=false;
+            zoomZone=Viewport.Center;
             Render();
         }
 
@@ -439,9 +498,10 @@ namespace Emite {
             var item=source;
             var slides=pace.Slides;
             bool magnify=large;
+            int zone=zoomZone;
             byte[] data=null;
             captureTime.Restart();
-            var read=pending=Task.Run(()=>item.Read(magnify,slides));
+            var read=pending=Task.Run(()=>item.Read(magnify,slides,zone));
             try {data=await read;}
             catch(Exception) {data=null;}
             // An old PrintWindow call can finish after a switch or even a new session.

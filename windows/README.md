@@ -6,6 +6,9 @@
 
 ### In development on main
 
+- **Zoom area** opens a 3 × 3 grid. Choose a tile to magnify that area. The highlighted square shows your current position. In the main window or Mini, use `Ctrl + Shift + arrows` to move, `Ctrl + Shift + Home` to center and `Ctrl + Shift + Z` to toggle zoom. Freeze and Privacy lock the area. A new source starts at 1×.
+- **Screen zoom** reads only the selected rectangle. Window sharing still captures the selected window alone. Emite checks for viewers four times per second while waiting and twice a second during freeze or privacy.
+
 - **Live usage** below the QR shows Emite and its active encoder together. CPU is a share of the whole computer. RAM adds the working sets of both processes, which can count shared pages twice.
 - **Take a break** stops downloads on this device. **Rejoin live** reconnects while the invitation remains valid. With video, **Go live** reloads the live feed after a delay.
 
@@ -47,6 +50,9 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 ## Español
 
 ### En desarrollo en main
+
+- **Zona de zoom** abre una cuadrícula de 3 × 3. Elige la zona que quieres ampliar. El cuadrado iluminado indica la posición actual. En la ventana principal o en Mini usa `Ctrl + Mayús + flechas` para moverte, `Ctrl + Mayús + Inicio` para centrar y `Ctrl + Mayús + Z` para activar o desactivar el zoom. Congelar y Privacidad bloquean el encuadre. Una fuente nueva empieza a 1×.
+- **Zoom de pantalla** lee solo el rectángulo seleccionado. Al compartir una ventana se sigue capturando únicamente esa ventana. Emite comprueba la actividad cuatro veces por segundo en espera y dos al congelar o activar Privacidad.
 
 - **Consumo en directo** bajo el QR suma la actividad de Emite y del codificador activo. La CPU se expresa sobre el total del equipo. La RAM suma la memoria residente de los dos procesos y puede contar dos veces algunas páginas compartidas.
 - **Descansar** detiene las descargas en este dispositivo. **Volver al directo** reconecta si la invitación sigue vigente. En vídeo, **Ir al directo** recarga la emisión si te has quedado atrás.

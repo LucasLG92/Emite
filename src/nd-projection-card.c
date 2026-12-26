@@ -29,7 +29,8 @@ struct _NdProjectionCard
   GstBuffer *last;
   GstCaps *last_caps;
   gpointer last_owner;
-  gboolean zoom, last_zoom, frozen;
+  guint region, last_region;
+  gboolean frozen;
   GPtrArray *audio;
   gboolean paused;
   gint visible;
@@ -155,8 +156,32 @@ nd_projection_card_watch_audio (NdProjectionCard *card, GstElement *volume)
   g_mutex_unlock (&card->lock);
 }
 
+static void
+pause_with_frame (NdProjectionCard *card, GstBuffer *frame)
+{
+  g_mutex_lock (&card->lock);
+  card->frozen = FALSE;
+  gst_clear_buffer (&card->last);
+  gst_clear_caps (&card->last_caps);
+  gst_buffer_replace (&card->privacy_frame, frame);
+  if (!card->paused)
+    {
+      card->paused = TRUE;
+      set_audio_paused (card, TRUE);
+    }
+  g_mutex_unlock (&card->lock);
+}
+
 gboolean
 nd_projection_card_pause (NdProjectionCard *card)
+{
+  return nd_projection_card_pause_pair (card, NULL);
+}
+
+/* Both outputs use the same immutable pixels. Each keeps its own audio
+ * state, timestamps and lifetime, including a viewer that arrives late. */
+gboolean
+nd_projection_card_pause_pair (NdProjectionCard *first, NdProjectionCard *second)
 {
   cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_RGB24, CARD_WIDTH, CARD_HEIGHT);
   cairo_t *cr = cairo_create (surface);
@@ -181,17 +206,9 @@ nd_projection_card_pause (NdProjectionCard *card)
       return FALSE;
     }
   nd_scale_cache_tag_frame (frame);
-  g_mutex_lock (&card->lock);
-  card->frozen = FALSE;
-  gst_clear_buffer (&card->last);
-  gst_clear_caps (&card->last_caps);
-  gst_buffer_replace (&card->privacy_frame, frame);
-  if (!card->paused)
-    {
-      card->paused = TRUE;
-      set_audio_paused (card, TRUE);
-    }
-  g_mutex_unlock (&card->lock);
+  pause_with_frame (first, frame);
+  if (second)
+    pause_with_frame (second, frame);
   gst_buffer_unref (frame);
   return TRUE;
 }
@@ -225,8 +242,15 @@ nd_projection_card_can_zoom (NdProjectionCard *card)
 void
 nd_projection_card_set_zoom (NdProjectionCard *card, gboolean enabled)
 {
+  nd_projection_card_set_region (card, enabled ? 5 : 0);
+}
+
+void
+nd_projection_card_set_region (NdProjectionCard *card, guint region)
+{
+  g_return_if_fail (region <= 9);
   g_mutex_lock (&card->lock);
-  card->zoom = enabled;
+  card->region = region;
   g_mutex_unlock (&card->lock);
 }
 
@@ -351,6 +375,8 @@ typedef struct
   GstElement *crop;
   GstCaps *sent_caps;
   int dx, dy;
+  guint region;
+  GstClockTime original_id, cropped_id;
 } CardFilter;
 
 typedef GstElementClass CardFilterClass;
@@ -361,7 +387,7 @@ static GstStaticPadTemplate card_sink = GST_STATIC_PAD_TEMPLATE ("sink", GST_PAD
 static GstStaticPadTemplate card_src = GST_STATIC_PAD_TEMPLATE ("src", GST_PAD_SRC, GST_PAD_ALWAYS,
   GST_STATIC_CAPS ("video/x-raw(ANY)"));
 
-static void set_crop (CardFilter *filter, GstCaps *caps, gboolean zoom);
+static void set_crop (CardFilter *filter, GstCaps *caps, guint region);
 
 static gboolean
 card_event (GstPad *pad, GstObject *parent, GstEvent *event)
@@ -384,31 +410,35 @@ card_event (GstPad *pad, GstObject *parent, GstEvent *event)
           return TRUE;
         }
       /* The previous crop can be larger than a newly resized window. */
-      set_crop (filter, caps, FALSE);
+      set_crop (filter, caps, 0);
       gst_caps_replace (&filter->sent_caps, caps);
     }
   return gst_pad_event_default (pad, parent, event);
 }
 
 /* Configure on the streaming thread between buffers. The existing output
- * scaler maps the central half back to the receiver's negotiated resolution. */
+ * scaler maps the selected half back to the negotiated resolution. */
 static void
-set_crop (CardFilter *filter, GstCaps *caps, gboolean zoom)
+set_crop (CardFilter *filter, GstCaps *caps, guint region)
 {
   int w, h, x = 0, y = 0;
   if (!filter->crop)
     return;
-  if (zoom && caps && gst_structure_get_int (gst_caps_get_structure (caps, 0), "width", &w) &&
+  if (region && caps && gst_structure_get_int (gst_caps_get_structure (caps, 0), "width", &w) &&
       gst_structure_get_int (gst_caps_get_structure (caps, 0), "height", &h))
     {
       x = (w / 4) & ~1;
       y = (h / 4) & ~1;
     }
-  if (filter->dx == x && filter->dy == y)
+  if (filter->dx == x && filter->dy == y && filter->region == region)
     return;
   filter->dx = x;
   filter->dy = y;
-  g_object_set (filter->crop, "left", x, "right", x, "top", y, "bottom", y, NULL);
+  filter->region = region;
+  int left = region ? x * ((region - 1) % 3) : 0;
+  int top = region ? y * ((region - 1) / 3) : 0;
+  g_object_set (filter->crop, "left", left, "right", 2 * x - left,
+                "top", top, "bottom", 2 * y - top, NULL);
 }
 
 static GstFlowReturn
@@ -418,14 +448,14 @@ card_frame (GstPad *pad, GstObject *parent, GstBuffer *input)
   NdProjectionCard *card = filter->card;
   GstBuffer *slide = NULL;
   g_autoptr(GstCaps) caps = NULL;
-  gboolean zoom = FALSE;
+  guint region = 0;
   g_mutex_lock (&card->lock);
   gboolean overlay = card->paused || (card->frame && g_atomic_int_get (&card->visible));
   if (overlay)
     {
       GstBuffer *frame = card->frozen ? card->last : card->paused ? card->privacy_frame : card->frame;
       caps = gst_caps_ref (card->frozen ? card->last_caps : filter->slide_caps);
-      zoom = card->frozen && card->last_zoom;
+      region = card->frozen ? card->last_region : 0;
       slide = frame ? gst_buffer_copy (frame) : NULL;
     }
   else if (filter->capture_caps)
@@ -434,11 +464,19 @@ card_frame (GstPad *pad, GstObject *parent, GstBuffer *input)
       /* PipeWire system memory is copied at capture. Do not pin opaque
        * DMA surfaces after the portal changes its pool or the session ends. */
       gboolean raw = gst_caps_features_contains (gst_caps_get_features (caps, 0), GST_CAPS_FEATURE_MEMORY_SYSTEM_MEMORY);
-      zoom = raw && card->zoom;
+      region = raw ? card->region : 0;
+      /* Tag before retaining the freeze snapshot so a writable frame stays
+       * writable. The frozen copy already carries the selected view's ID. */
+      if (region)
+        {
+          if (region != filter->region)
+            filter->original_id = GST_CLOCK_TIME_NONE;
+          input = nd_scale_cache_crop (input, &filter->original_id, &filter->cropped_id);
+        }
       gst_buffer_replace (&card->last, raw ? input : NULL);
       gst_caps_replace (&card->last_caps, raw ? caps : NULL);
       card->last_owner = filter;
-      card->last_zoom = zoom;
+      card->last_region = region;
     }
   g_mutex_unlock (&card->lock);
   if (!caps || (overlay && !slide))
@@ -447,7 +485,7 @@ card_frame (GstPad *pad, GstObject *parent, GstBuffer *input)
       gst_buffer_unref (input);
       return GST_FLOW_ERROR;
     }
-  set_crop (filter, caps, zoom);
+  set_crop (filter, caps, region);
   if (caps != filter->sent_caps)
     {
       if (!gst_pad_set_caps (filter->src, caps))

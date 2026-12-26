@@ -148,13 +148,14 @@ namespace Emite {
         }
 
         public static byte[] Encode(Bitmap source, bool zoom) {
-            var factor = Math.Min(1.0, Math.Min(1280.0/source.Width, 800.0/source.Height));
-            if(!zoom && factor==1.0) return Jpeg(source);
-            using (var scaled = new Bitmap(Math.Max(1, (int)(source.Width*factor)),
-                                           Math.Max(1, (int)(source.Height*factor))))
+            return Encode(source,new Viewport(source.Size,zoom));
+        }
+
+        internal static byte[] Encode(Bitmap source,Viewport view) {
+            var rect=view.Input(source);
+            if(rect.Size==source.Size && source.Size==view.Output) return Jpeg(source);
+            using (var scaled = new Bitmap(view.Output.Width,view.Output.Height))
             using (var g = Graphics.FromImage(scaled)) {
-                var rect = new Rectangle(0,0,source.Width,source.Height);
-                if (zoom) rect.Inflate(-rect.Width/4, -rect.Height/4);
                 g.InterpolationMode = InterpolationMode.HighQualityBilinear;
                 g.DrawImage(source, new Rectangle(0,0,scaled.Width,scaled.Height), rect, GraphicsUnit.Pixel);
                 return Jpeg(scaled);

@@ -194,6 +194,14 @@ namespace Emite {
 
         void Shortcuts(object sender,KeyEventArgs e) {
             if(!e.Control || !e.Shift || session==null) return;
+            if(e.KeyCode==Keys.Home || e.KeyCode==Keys.Up || e.KeyCode==Keys.Down ||
+               e.KeyCode==Keys.Left || e.KeyCode==Keys.Right) {
+                if(e.KeyCode==Keys.Home) SetZoom(true,Viewport.Center);
+                else MoveZoom(e.KeyCode==Keys.Left?-1:e.KeyCode==Keys.Right?1:0,
+                              e.KeyCode==Keys.Up?-1:e.KeyCode==Keys.Down?1:0);
+                e.SuppressKeyPress=true;
+                return;
+            }
             Tile button;
             switch(e.KeyCode) {
                 case Keys.Z:button=zoom;break;
@@ -242,7 +250,7 @@ namespace Emite {
         void SyncMini() {
             if(compact==null) return;
             miniStatus.Text=countdown!=null?Countdown.Format(remaining):hidden?T("Private","Privacidad"):paused?T("Frozen","Congelada"):
-                standby || missing?T("Waiting","En espera"):muted?T("Muted","Silenciado"):status.Text;
+                standby || missing?T("Waiting","En espera"):muted?T("Muted","Silenciado"):large?"2×  "+ZoneIcons[zoomZone]:status.Text;
             foreach(var small in compact.Controls.OfType<Tile>()) {
                 var original=small.Tag as Tile;
                 if(original==null) continue;
