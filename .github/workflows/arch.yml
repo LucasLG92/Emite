@@ -43,7 +43,7 @@ jobs:
         run: |
           runuser -u builder -- env HOME=/home/builder EMITE_TEST_MODE=1 GSK_RENDERER=cairo \
             GDK_BACKEND=x11 GTK_A11Y=none ADW_DEBUG_COLOR_SCHEME=prefer-dark \
-            dbus-run-session -- xvfb-run -a bash src/tests/check-desktop.sh
+            dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" bash src/tests/check-desktop.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

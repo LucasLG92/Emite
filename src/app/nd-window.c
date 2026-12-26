@@ -2951,25 +2951,48 @@ set_destination (NdWindow *self, GtkListBoxRow *row)
     }
 }
 
+static gboolean
+source_below_fold (NdWindow *self)
+{
+  GtkWidget *workspace = self->source_workspace;
+  GtkWidget *scroll = gtk_widget_get_ancestor (workspace, GTK_TYPE_SCROLLED_WINDOW);
+  if (!scroll || !gtk_widget_get_mapped (scroll))
+    return FALSE;
+  graphene_point_t origin = GRAPHENE_POINT_INIT (0, 0), point;
+  return gtk_widget_compute_point (workspace, scroll, &origin, &point) &&
+         point.y > MAX (10, gtk_widget_get_height (scroll) - 145);
+}
+
+static void
+update_begin_label (GtkAdjustment *adjustment, NdWindow *self)
+{
+  const char *label = source_below_fold (self) ? "Revisar fuente" :
+    gtk_toggle_button_get_active (self->screen_source) ? "Elegir pantalla" : "Elegir ventana";
+  adw_button_content_set_label (self->begin_content, label);
+}
+
+static void
+review_source (NdWindow *self)
+{
+  GtkWidget *option = GTK_WIDGET (gtk_toggle_button_get_active (self->screen_source)
+                                  ? self->screen_source : self->window_source);
+  gtk_widget_grab_focus (option);
+  GtkWidget *workspace = self->source_workspace;
+  GtkWidget *scroll = gtk_widget_get_ancestor (workspace, GTK_TYPE_SCROLLED_WINDOW);
+  graphene_point_t origin = GRAPHENE_POINT_INIT (0, 0), point;
+  if (scroll && gtk_widget_compute_point (workspace, scroll, &origin, &point))
+    {
+      GtkAdjustment *adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll));
+      gtk_adjustment_set_value (adjustment, gtk_adjustment_get_value (adjustment) + point.y);
+    }
+}
+
 static void
 destination_activated (GtkListBox *list, GtkListBoxRow *row, NdWindow *self)
 {
   set_destination (self, row);
   if (gtk_widget_has_css_class (GTK_WIDGET (self), "emite-compact"))
-    {
-      /* In one column the source controls can be entirely below the fold. */
-      GtkWidget *option = GTK_WIDGET (gtk_toggle_button_get_active (self->screen_source)
-                                     ? self->screen_source : self->window_source);
-      gtk_widget_grab_focus (option);
-      GtkWidget *workspace = self->source_workspace;
-      GtkWidget *scroll = gtk_widget_get_ancestor (workspace, GTK_TYPE_SCROLLED_WINDOW);
-      graphene_point_t origin = GRAPHENE_POINT_INIT (0, 0), point;
-      if (scroll && gtk_widget_compute_point (workspace, scroll, &origin, &point))
-        {
-          GtkAdjustment *adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll));
-          gtk_adjustment_set_value (adjustment, gtk_adjustment_get_value (adjustment) + point.y);
-        }
-    }
+    review_source (self);
 }
 
 static void encoders_ready (GObject *owner, GAsyncResult *result, gpointer data);
@@ -3142,6 +3165,11 @@ encoders_ready (GObject *owner, GAsyncResult *result, gpointer data)
 static void
 begin_clicked (GtkButton *button, NdWindow *self)
 {
+  if (source_below_fold (self))
+    {
+      review_source (self);
+      return;
+    }
   self->retried = FALSE;
   begin_capture (self, FALSE, FALSE);
 }
@@ -3774,7 +3802,7 @@ update_source_summary (GObject *object, GParamSpec *spec, NdWindow *self)
   gtk_label_set_text (self->source_summary, summary);
   gboolean full = gtk_toggle_button_get_active (self->screen_source);
   gboolean sound = gtk_switch_get_active (self->audio);
-  adw_button_content_set_label (self->begin_content, full ? "Elegir pantalla" : "Elegir ventana");
+  update_begin_label (NULL, self);
   gtk_label_set_text (self->source_hint, full && sound ?
     "Se compartirán las notificaciones y el sonido de todas las aplicaciones." :
     full ? "Se verán las notificaciones. Activa No molestar si lo necesitas." :
@@ -3889,6 +3917,9 @@ make_discovery_page (NdWindow *self, AdwBreakpoint *compact)
   gtk_box_append (GTK_BOX (page), scroll);
   gtk_box_append (GTK_BOX (page), make_start_panel (self, compact));
   set_destination (self, self->invite_destination);
+  GtkAdjustment *adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll));
+  g_signal_connect_object (adjustment, "changed", G_CALLBACK (update_begin_label), self, 0);
+  g_signal_connect_object (adjustment, "value-changed", G_CALLBACK (update_begin_label), self, 0);
   return page;
 }
 

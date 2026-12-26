@@ -12,13 +12,21 @@ snapshot() {
   kill -0 "$app"
   magick import -window "$window" "desktop-check/$1.png"
 }
+xdotool windowsize "$window" 920 630
 snapshot setup
 xdotool windowsize "$window" 460 700
 snapshot compact
+xdotool mousemove --window "$window" 235 648 click 1
+snapshot review
 xdotool windowsize "$window" 920 630
 sleep 1
 xdotool mousemove --window "$window" 730 210 click 1
 snapshot screen
+xdotool mousemove --window "$window" 760 590 click 1
+sleep 1
+snapshot live
+xdotool windowfocus "$window" key ctrl+shift+p
+snapshot privacy
 if grep -E 'CRITICAL|Theme parser error|assertion .*failed' desktop-check/ui.log; then
   exit 1
 fi
