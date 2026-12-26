@@ -9,7 +9,12 @@ if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 
 $setup = "windows/build/Emite-$Version-Windows-x64-Setup.exe"
-if ((Get-Item $setup).VersionInfo.FileVersion -ne "$Version.0") { throw 'Incorrect setup version' }
+# Inno Setup pads the version strings with spaces. Check the numeric PE fields.
+$info = (Get-Item $setup).VersionInfo
+$expected = [version]"$Version.0"
+if ($info.FileVersionRaw -ne $expected -or $info.ProductVersionRaw -ne $expected) {
+    throw "Expected $expected, got file $($info.FileVersionRaw) and product $($info.ProductVersionRaw)"
+}
 $dir = "$env:RUNNER_TEMP\Emite Test"
 $flags = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 $install = Start-Process $setup -Wait -PassThru -WindowStyle Hidden -ArgumentList "$flags /LANG=spanish /DIR=""$dir"""
