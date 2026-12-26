@@ -76,6 +76,8 @@ namespace Emite {
             var brand=Theme.Label(this,54,6,110,38,"Emite",17,true);
             Theme.Drag(this,brand);
             settings=new Tile(this,650,7,111,36,"\uE713","plain",Settings);
+            timerButton=new Tile(this,388,7,180,36,"\uE916","",ChooseTimer);
+            timerButton.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             mute=new Tile(this,576,7,185,36,"\uE74F","",delegate {
                 muted=!muted;
                 session.Mute(muted);
@@ -118,6 +120,7 @@ namespace Emite {
                 UpdateOutput();
                 if(session==null) return;
                 long now=uptime.ElapsedMilliseconds;
+                UpdateTimer(now);
                 if(now-sampledAt>=1000) {
                     var rate=captures*1000.0/(now-sampledAt);
                     elapsed.Text=uptime.Elapsed.ToString(@"hh\:mm\:ss")+
@@ -207,6 +210,8 @@ namespace Emite {
             bool active=session!=null;
             live.Visible=active;home.Visible=!active;
             settings.Visible=settings.Enabled=!active;
+            timerButton.Visible=timerButton.Enabled=active;
+            timerButton.Set(countdown==null?T("Timer","Temporizador"):T("End timer","Quitar temporizador"),"",countdown!=null);
             mute.Visible=mute.Enabled=active && sound;
             mute.Glyph=muted?"\uE74F":"\uE767";
             mute.Set(muted?T("Unmute stream","Activar sonido"):T("Mute stream","Silenciar emisión"),"",muted);
@@ -236,6 +241,7 @@ namespace Emite {
             freeze.Set(paused?T("Resume","Reanudar"):T("Freeze","Congelar"),"",paused);
             privacy.Set(hidden?T("Show","Mostrar"):T("Privacy","Privacidad"),"",hidden);
             change.Set(full?T("Change screen","Cambiar de pantalla"):T("Change window","Cambiar de ventana"));
+            change.Enabled=countdown==null;
             ecoLive.Set(eco?T("Eco on","Eco activo"):T("Eco off","Eco inactivo"),"",eco);
             privacy.Enabled=!stalled || pending==null;
             mini.Set("Mini");copy.Set(T("Copy link","Copiar enlace"));
@@ -252,6 +258,11 @@ namespace Emite {
                 "La captura se inicia cuando alguien abre el enlace. Comparte el QR solo en redes de confianza."):
                 T("Share the QR only on trusted networks. Check the display before opening private content. Buffered video and audio may continue briefly.",
                 "Usa el QR solo en redes de confianza. Comprueba la pantalla antes de abrir información privada. Puede quedar vídeo y audio en el búfer.");
+            if(countdown!=null) {
+                status.Text=TimerTitle();
+                instructions.Text=T("The timer replaces your screen and mutes the stream. Press Show to return to the presentation.",
+                    "El temporizador oculta tu pantalla y silencia la emisión. Pulsa Mostrar para volver a la presentación.");
+            }
             SyncMini();
         }
 
@@ -282,6 +293,7 @@ namespace Emite {
         }
 
         void SetPrivacy(bool value,bool timedOut=false) {
+            countdown=null;
             hidden=value;
             paused=false;
             stalled=timedOut;
@@ -317,6 +329,7 @@ namespace Emite {
             var old=qr.Image;qr.Image=null;if(old!=null) old.Dispose();
             pending=null;
             pace.Reset();
+            countdown=null;
             paused=hidden=large=missing=stalled=muted=standby=false;
             Render();
         }
@@ -328,9 +341,8 @@ namespace Emite {
 
         async void TickFrame() {
             if(session==null || paused || hidden) return;
-            // Only a silent, link-only session can sleep. Receivers and audio
-            // streams must keep their own playback clocks running.
-            bool idle=mode==0 && !sound && !session.HasViewer;
+            // Physical outputs keep running even when there are no web viewers.
+            bool idle=mode==0 && !session.HasViewer;
             if(standby!=idle) {
                 standby=idle;
                 revision++;

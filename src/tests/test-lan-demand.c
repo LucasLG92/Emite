@@ -45,6 +45,18 @@ prepare (NdLanShare *share, gpointer data)
 }
 
 static void
+player_loaded (GObject *client, GAsyncResult *result, gpointer data)
+{
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = soup_session_send_and_read_finish (SOUP_SESSION (client), result, &error);
+  g_assert_no_error (error);
+  g_assert_cmpuint (soup_message_get_status (SOUP_MESSAGE (data)), ==, SOUP_STATUS_OK);
+  g_assert_nonnull (g_strstr_len (g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes), "player.js"));
+  g_assert_cmpuint (probes + starts, ==, 0);
+  g_main_loop_quit (loop);
+}
+
+static void
 response (GObject *client, GAsyncResult *result, gpointer data)
 {
   g_autoptr(GError) error = NULL;
@@ -100,6 +112,11 @@ int main (int argc, char **argv)
   soup_session_set_proxy_resolver (client, NULL);
   g_autofree char *url = g_strconcat (nd_lan_share_get_url (share), "video.m3u8", NULL);
   g_assert_true (g_str_has_prefix (url, "http://127.0.0.1:"));
+  g_autoptr(SoupMessage) page = soup_message_new ("GET", nd_lan_share_get_url (share));
+  soup_session_send_and_read_async (client, page, 0, cancel, player_loaded, page);
+  guint page_timeout = g_timeout_add_seconds (5, timeout_cb, NULL);
+  g_main_loop_run (loop);
+  g_source_remove (page_timeout);
   g_assert_cmpuint (probes + starts, ==, 0);
   for (int i=0; i<2; i++)
     {

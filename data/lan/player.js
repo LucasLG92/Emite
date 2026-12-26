@@ -13,7 +13,8 @@ let deadline;
 function watchPlayback() {
     // Repeated waiting events must not extend an existing deadline.
     if (deadline !== undefined) return;
-    deadline = setTimeout(() => showError(streamError), 15000);
+    // Initial playback now includes the encoder's cold start (up to 20 seconds).
+    deadline = setTimeout(() => showError(streamError), controls.hidden ? 15000 : 25000);
 }
 
 function cancelDeadline() {

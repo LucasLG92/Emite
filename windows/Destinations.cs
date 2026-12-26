@@ -204,6 +204,7 @@ namespace Emite {
                 case Keys.W:button=change;break;
                 case Keys.E:button=ecoLive;break;
                 case Keys.A:button=mute;break;
+                case Keys.T:button=timerButton;break;
                 default:return;
             }
             if(button==mini && compact!=null) compact.Close();
@@ -239,7 +240,7 @@ namespace Emite {
 
         void SyncMini() {
             if(compact==null) return;
-            miniStatus.Text=hidden?T("Private","Privacidad"):paused?T("Frozen","Congelada"):
+            miniStatus.Text=countdown!=null?Countdown.Format(remaining):hidden?T("Private","Privacidad"):paused?T("Frozen","Congelada"):
                 standby || missing?T("Waiting","En espera"):muted?T("Muted","Silenciado"):status.Text;
             foreach(var small in compact.Controls.OfType<Tile>()) {
                 var original=small.Tag as Tile;
@@ -274,8 +275,8 @@ namespace Emite {
                 projection.Show();
             }
             session=new Session(local);
-            if(mode==1 || mode==2 || sound)
-                session.EnableMedia(mode==1?"cast":mode==2?"airplay":"web",address,port,sound);
+            if(mode==1 || mode==2) session.EnableMedia(mode==1?"cast":"airplay",address,port,sound);
+            else if(sound) session.EnableWeb(true);
         }
 
         string previous="";
@@ -284,10 +285,13 @@ namespace Emite {
             if(projection!=null && (projection.IsDisposed || !Screen.AllScreens.Any(x=>x.DeviceName==target && !x.Primary))) {
                 Stop();return;
             }
+            try {session.RefreshWeb();}
+            catch(Exception e) {Stop();MessageBox.Show(this,e.Message,"Emite");return;}
             string state=session.MediaStatus;
             if(previous==state) return;
             previous=state;
             switch(state) {
+                case "":details.Text=T("Scan the QR code or copy the link.","Escanea el QR o copia el enlace.");break;
                 case "STARTING": details.Text=T("Preparing video…","Preparando vídeo…");break;
                 case "READY": details.Text=mode==1 || mode==2?
                     T("Video ready. Waiting for the receiver…","Vídeo listo. Esperando al receptor…"):T("Web video ready","Vídeo web listo");break;

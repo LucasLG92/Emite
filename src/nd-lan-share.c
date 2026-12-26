@@ -377,7 +377,7 @@ touch_media (NdLanShare *self, GError **error)
   self->last_request = g_get_monotonic_time ();
   if (self->defer_encoder)
     {
-      /* Only authorized player and manifest requests reach this point. */
+      /* Only authorized manifest requests reach this point. */
       if (!self->preparing)
         {
           self->preparing = TRUE;
@@ -612,7 +612,8 @@ serve (SoupServer *server, SoupServerMessage *message, const char *path,
       return;
     }
   gboolean manifest = g_str_equal (name, "video.m3u8");
-  if (self->create_source && (manifest || g_str_equal (name, "player.html")))
+  /* Loading a QR preview or the player page is not a request for video. */
+  if (self->create_source && manifest)
     {
       g_autoptr(GError) error = NULL;
       if (!touch_media (self, &error))

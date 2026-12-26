@@ -6,6 +6,8 @@
 
 ### In development on main
 
+- **Exercise timer** (`Ctrl + Shift + T`) displays a countdown of 1–90 minutes in place of your screen. The encoded stream stays muted. When time runs out, press **Show** to resume. **End timer** returns to the privacy card. Allow for playback delay on receivers. Windows still routes Miracast audio independently.
+- **Share by link with audio** starts the encoder when the first player requests video. After 30 seconds without media requests, Emite releases the encoder and audio input. The same invitation works again while the session is open. The next viewer may wait a few seconds. A browser can keep requesting video in the background.
 - **Eco mode** limits capture to 5 fps for slides and text. Toggle it before or during a presentation with the button, or press `Ctrl + Shift + E` while presenting. Both modes reduce the capture rate on still images. The rate next to the timer measures successful captures on your PC. Receiver playback may differ.
 - **Mute stream** or `Ctrl + Shift + A` silences encoded audio without hiding video if you started with system audio. The mute setting survives Freeze and Privacy. Windows controls Miracast audio separately.
 - **Share by link without audio** waits for the first viewer. Capture pauses after five seconds without frame requests and resumes on demand. A background tab stops requesting frames. Anyone with the link can restart viewing until you stop the session. Use Privacy for sensitive material.
@@ -41,6 +43,8 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ### En desarrollo en main
 
+- **Temporizador de ejercicio** (`Ctrl + Mayús + T`) muestra una cuenta atrás de 1 a 90 minutos en lugar de la pantalla y silencia el audio de la emisión. Al terminar, pulsa **Mostrar** para reanudar. **Quitar temporizador** vuelve a la tarjeta de privacidad. Puede haber unos segundos de retraso en los receptores. Windows sigue gestionando el sonido de Miracast por separado.
+- **Compartir por enlace con audio** inicia el codificador cuando el primer reproductor solicita vídeo. Tras 30 segundos sin solicitudes multimedia, Emite libera el codificador y la captura de audio. El enlace sigue funcionando mientras la sesión esté abierta. Al volver, el vídeo puede tardar unos segundos en arrancar. Una pestaña en segundo plano puede seguir solicitando vídeo.
 - **Modo Eco** limita la captura a 5 fps para diapositivas y texto. Usa el botón antes o durante la presentación, o pulsa `Ctrl + Mayús + E` mientras emites. Ambos modos reducen la frecuencia si la imagen no cambia. La cifra junto al temporizador indica las capturas por segundo en tu PC. La reproducción en el receptor puede variar.
 - **Silenciar emisión** o `Ctrl + Mayús + A` silencia el audio codificado sin ocultar el vídeo si activaste el audio del sistema al empezar. Se conserva el silencio al congelar o usar Privacidad. Windows controla por separado el sonido de Miracast.
 - **Compartir por enlace sin audio** espera al primer espectador. La captura se pausa tras cinco segundos sin peticiones de imagen y se reanuda al recibirlas. Una pestaña en segundo plano deja de solicitarlas. Cualquiera con el enlace puede volver a ver la emisión hasta que la detengas. Usa Privacidad para el contenido sensible.

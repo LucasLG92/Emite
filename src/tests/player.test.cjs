@@ -30,10 +30,10 @@ function player() {
         clearTimeout(fn) { timers.delete(fn); }
     });
     button.click();
-    return {video, button, controls, events, timers, timeout() {
+    return {video, button, controls, events, timers, timeout(expected = 15000) {
         assert.equal(timers.size, 1);
         const [[fn, delay]] = timers;
-        assert.equal(delay, 15000);
+        assert.equal(delay, expected);
         fn();
     }};
 }
@@ -54,7 +54,7 @@ test('releasing an ended stream clears the picture and allows a new connection',
 
 test('a stream that never starts offers retry', () => {
     const v = player();
-    v.timeout();
+    v.timeout(25000);
     assert.ok(v.video.hidden);
     assert.ok(!v.button.hasAttribute('aria-disabled'));
 });

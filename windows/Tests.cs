@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Emite {
@@ -65,6 +67,27 @@ namespace Emite {
                 source=Emite.Capture.ForTestWindow(Handle);
                 var previousSource=source;
                 var card=Tests.Get(invitation+"frame");
+                BeginInvoke(new Action(delegate {
+                    var picker=Application.OpenForms.OfType<Sheet>().Single();
+                    picker.Controls.OfType<Tile>().Single(x=>x.Text=="3 min").PerformClick();
+                    ((Button)picker.AcceptButton).PerformClick();
+                }));
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.T));
+                check(remaining==180 && hidden && !change.Enabled && session.IsSilent &&
+                      !Tests.Get(invitation+"frame").SequenceEqual(card),"Exercise timer replaces capture with a private card");
+                session.Mute(true);
+                session.Mute(false);
+                UpdateTimer(179001);
+                check(remaining==1 && session.IsSilent && Countdown.Format(remaining)=="00:01",
+                      "Countdown rounds up and stays silent even after unmute");
+                UpdateTimer(180000);
+                check(remaining==0 && hidden && session.IsSilent && status.Text=="Time’s up",
+                      "Timer expiry cannot reveal a source");
+                timerButton.PerformClick();
+                check(hidden && countdown==null && Tests.Get(invitation+"frame").SequenceEqual(card),
+                      "Ending timer returns to privacy");
+                privacy.PerformClick();
+                check(!hidden && change.Enabled && session.Url==invitation,"Explicit resume preserves invitation");
                 session.Show(new byte[]{1,2,3});
                 zoom.PerformClick();
                 freeze.PerformClick();
@@ -119,6 +142,36 @@ namespace Emite {
             using(var client=new WebClient()) {
                 client.Proxy=null;
                 return client.DownloadData(url);
+            }
+        }
+
+        static void CheckWebDemand() {
+            long now=0;
+            using(var session=new Session(IPAddress.Loopback,()=>Interlocked.Read(ref now))) {
+                session.EnableWeb(false); // Real HLS worker, no audio endpoint needed on CI.
+                string url=session.Url;
+                Check(Encoding.UTF8.GetString(Get(url)).Contains("hls.min.js") &&
+                      Get(url+"hls.min.js").Length>10000,"Web player loads without encoding");
+                session.RefreshWeb();
+                Check(!session.HasViewer && session.MediaStatus=="","Invitation alone leaves the HLS worker asleep");
+                for(int round=0;round<2;round++) {
+                    var first=Task.Run(()=>Get(url+"video.m3u8"));
+                    var second=Task.Run(()=>Get(url+"video.m3u8"));
+                    Check(SpinWait.SpinUntil(()=>session.HasViewer,3000),"Playlist request wakes the session");
+                    session.RefreshWeb();
+                    session.RefreshWeb();
+                    Check(Task.WaitAll(new Task[]{first,second},15000) &&
+                          Encoding.UTF8.GetString(first.Result).Contains("#EXTINF:") &&
+                          Encoding.UTF8.GetString(second.Result).Contains("#EXTINF:") &&
+                          session.MediaStatus=="READY","Concurrent players receive video on the same link");
+                    Interlocked.Add(ref now,29999);
+                    session.RefreshWeb();
+                    Check(session.MediaStatus=="READY","Keep encoder during viewer grace period");
+                    Interlocked.Add(ref now,1);
+                    session.RefreshWeb();
+                    Check(!session.HasViewer && session.MediaStatus=="" && session.Url==url,
+                          "Idle timeout releases encoder without changing invitation");
+                }
             }
         }
 
@@ -220,6 +273,7 @@ namespace Emite {
                     using(var next=new Session(IPAddress.Loopback))
                         Check(new Uri(url).AbsolutePath!=new Uri(next.Url).AbsolutePath,"New invitation");
                 }
+                CheckWebDemand();
                 return 0;
             } catch(Exception error) {Console.Error.WriteLine(error);return 1;}
         }

@@ -96,7 +96,7 @@ test('Preferencias, consumo y batería', executable('test-classroom',
   ['tests/test-classroom.c', 'nd-classroom.c', pacing], dependencies: dependency('glib-2.0')))
 
 test('Enlace bajo demanda', executable('test-lan-demand',
-  ['tests/test-lan-demand.c', 'nd-projection-card.c', 'nd-lan-share.c', 'nd-video-stats.c', 'nd-scale-cache.c', 'nd-encoder-scan.c', pacing],
+  ['tests/test-lan-demand.c', 'nd-projection-card.c', 'nd-lan-share.c', 'nd-video-stats.c', 'nd-scale-cache.c', 'nd-encoder-scan.c', pacing] + emite_lan_resources,
   dependencies: [dependency('libsoup-3.0'), dependency('avahi-client'), dependency('libnm'), dependency('gstreamer-1.0'),
                  dependency('pangocairo'), dependency('libqrencode')]))
 
