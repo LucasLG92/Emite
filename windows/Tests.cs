@@ -19,6 +19,9 @@ namespace Emite {
             Render();
             check(home.Visible && !live.Visible && destinations[0].Selected &&
                   window.Selected && !audio.Selected,"Window-only default with audio off");
+            check(start.Text=="Elegir ventana" && window.AccessibleRole==AccessibleRole.RadioButton &&
+                  window.AccessibilityObject.State.HasFlag(AccessibleStates.Checked) &&
+                  !audio.AccessibilityObject.State.HasFlag(AccessibleStates.Checked),"Accessible source choice and next step");
             ecoChoice.PerformClick();
             check(eco && ecoChoice.Selected && description.Text.Contains("Eco"),"Eco in setup summary");
             screen.PerformClick();
@@ -33,7 +36,27 @@ namespace Emite {
             settings.PerformClick();
             check(!es && audio.Selected && screen.Selected && description.Text.StartsWith("Full screen · With audio"),
                   "Switch language without losing choices");
-            BeginInvoke(new Action(delegate {Application.OpenForms.OfType<Sheet>().Single().Close();}));
+            check(start.Text=="Choose screen" && hint.Text.Contains("Notifications") &&
+                  audio.AccessibilityObject.State.HasFlag(AccessibleStates.Checked),"Desktop and audio warning");
+            BeginInvoke(new Action(delegate {
+                var sheet=Application.OpenForms.OfType<Sheet>().Single();
+                check(sheet.Controls.OfType<Label>().Any(x=>x.Text.Contains("Privacy")),"F1 shortcut guide");
+                sheet.Close();
+            }));
+            Shortcuts(this,new KeyEventArgs(Keys.F1));
+            BeginInvoke(new Action(delegate {
+                var sheet=Application.OpenForms.OfType<Sheet>().Single();
+                var list=sheet.Controls.OfType<ListBox>().Single();
+                var confirm=(Button)sheet.AcceptButton;
+                check(list.SelectedIndex<0 && !confirm.Enabled,"No implicit source confirmation");
+                if(list.Items.Count>0) {
+                    list.SelectedIndex=0;
+                    check(confirm.Enabled,"Explicit selection enables sharing");
+                    sheet.Controls.OfType<Tile>().Single(x=>x.Text=="Refresh").PerformClick();
+                    check(list.SelectedIndex<0 && !confirm.Enabled,"Refresh resets source consent");
+                }
+                sheet.Close();
+            }));
             start.PerformClick();
             check(session==null && home.Visible && screen.Selected,"Cancel picker without capturing");
             BeginInvoke(new Action(delegate {
@@ -62,10 +85,16 @@ namespace Emite {
                 check(paused && !zoom.Enabled && clock.Interval==500 && freeze.Text=="Resume","Freeze disables zoom and slows polling");
                 privacy.PerformClick();
                 check(hidden && !paused && !freeze.Enabled,"Privacy replaces frozen image");
+                Shortcuts(this,new KeyEventArgs(Keys.Control|Keys.Shift|Keys.A));
+                check(muted && !mute.Enabled && description.Text.Contains("Muted"),"Privacy locks audio shortcut");
                 privacy.PerformClick();
                 check(!hidden && zoom.Enabled && freeze.Enabled && muted && clock.Interval==100,"Resume presentation without changing mute");
                 mute.PerformClick();
                 check(!muted && !mute.Selected,"Unmute from session controls");
+                freeze.PerformClick();
+                check(!muted && !mute.Enabled && description.Text.Contains("Muted"),"Frozen video reports silenced audio");
+                freeze.PerformClick();
+                check(!muted && mute.Enabled && description.Text.Contains("With audio"),"Live audio restored after freeze");
                 BeginInvoke(new Action(delegate {
                     var sheet=Application.OpenForms.OfType<Sheet>().Single();
                     sheet.Controls.OfType<Tile>().Single(x=>x.AccessibleName=="Top right").PerformClick();

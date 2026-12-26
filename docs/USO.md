@@ -29,6 +29,8 @@ Abre **Emite** desde el menú de KDE. Si lo prefieres, ejecuta `emite` en una te
 
 ## Compartir pantalla
 
+En `main`, el botón **Empezar a compartir** de la versión estable se llama **Elegir ventana** o **Elegir pantalla**. Si falta espacio, **Revisar fuente** te lleva primero a las opciones de imagen y audio. Confirma la captura en el portal de tu escritorio.
+
 1. Abre **Compartir pantalla** en la pizarra y comprueba que su receptor Miracast o Google Cast esté habilitado. En algunas SMART Board ese receptor está integrado en la aplicación de la propia pizarra.
 2. Si usas Miracast por Wi‑Fi Direct, deja el Wi‑Fi del portátil encendido. Para Google Cast o Miracast por red local, conecta ambos equipos a la misma red.
 3. Abre **Emite** y selecciona el destino en **Dispositivos cercanos**. Puedes cambiar la calidad de vídeo y los fotogramas en **Ajustes**.

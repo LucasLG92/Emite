@@ -63,7 +63,8 @@ namespace Emite {
                     list.Items.Clear();
                     foreach(var item in Emite.Capture.Sources(T("Screen","Pantalla")))
                         if(item.IsMonitor==full && !(mode==3 && item.IsDisplay(target))) list.Items.Add(item);
-                    if(!switching && list.Items.Count>0) list.SelectedIndex=0;
+                    // Never let Enter approve the first open window by accident.
+                    list.SelectedIndex=-1;
                     accept.Enabled=list.SelectedIndex>=0;
                     info.Text=list.Items.Count==0?T("No available sources. Open or restore a window and refresh.",
                         "No hay fuentes disponibles. Abre o restaura una ventana y pulsa Actualizar."):
@@ -74,6 +75,7 @@ namespace Emite {
                         T("Only the selected window will be shown. Keep it open during sharing.",
                         "Solo se verá la ventana seleccionada. Mantenla abierta durante la emisión.");
                 };
+                list.AccessibleName=sheet.Text;
                 list.DoubleClick+=delegate {accept.PerformClick();};
                 new Tile(sheet,20,370,145,41,"\uE72C","",refresh).Set(T("Refresh","Actualizar"));
                 refresh();
@@ -185,6 +187,7 @@ namespace Emite {
                         list.SelectedItem.ToString():target;
                     sheet.DialogResult=DialogResult.OK;
                 });
+                list.AccessibleName=sheet.Text;
                 list.DoubleClick+=delegate {accept.PerformClick();};
                 update();
                 sheet.Shown+=delegate {if(discover) search.PerformClick();else ip.Focus();};
@@ -193,6 +196,7 @@ namespace Emite {
         }
 
         void Shortcuts(object sender,KeyEventArgs e) {
+            if(e.KeyCode==Keys.F1) {e.SuppressKeyPress=true;ShowKeys();return;}
             if(!e.Control || !e.Shift || session==null) return;
             if(e.KeyCode==Keys.Home || e.KeyCode==Keys.Up || e.KeyCode==Keys.Down ||
                e.KeyCode==Keys.Left || e.KeyCode==Keys.Right) {
@@ -213,7 +217,7 @@ namespace Emite {
                 case Keys.E:button=ecoLive;break;
                 case Keys.A:button=mute;break;
                 case Keys.T:button=timerButton;break;
-                case Keys.L:button=access;break;
+                case Keys.L:button=session.IsOpen?access:copy;break;
                 default:return;
             }
             if(button==mini && compact!=null) compact.Close();
@@ -254,6 +258,7 @@ namespace Emite {
             foreach(var small in compact.Controls.OfType<Tile>()) {
                 var original=small.Tag as Tile;
                 if(original==null) continue;
+                if(original==privacy) small.Style=privacy.Style;
                 small.Set(original==start?T("Stop","Detener"):original==change?T("Change","Cambiar"):original.Text,"",original.Selected);
                 small.Enabled=original.Enabled;
             }

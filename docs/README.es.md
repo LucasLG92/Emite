@@ -24,6 +24,8 @@ Proyecta una ventana y deja tus notas en el portátil. El alumnado puede escanea
 
 ## Novedades en `main` · Windows y Arch Linux
 
+**Elige qué verá el alumnado.** Emite empieza con un enlace local y una sola ventana seleccionada. Revisa el aviso de audio y notificaciones y pulsa **Elegir ventana** o **Elegir pantalla**. En ventanas estrechas de Arch Linux, **Revisar fuente** muestra las opciones antes de capturar. En Windows, **F1** abre los atajos. Durante la emisión, **Privacidad** oculta la imagen y **Congelar** mantiene visible el último fotograma.
+
 **Amplía cualquiera de las nueve zonas** con la cuadrícula junto a Zoom. Con Emite en primer plano, usa `Ctrl + Mayús + flechas` para desplazarte y `Ctrl + Mayús + Inicio` para volver al centro. El zoom cambia el encuadre. Para ocultar contenido sensible usa **Privacidad**.
 
 En el navegador, **Descansar** detiene las descargas en tu dispositivo. **Volver al directo** te devuelve a la sesión. Si el vídeo lleva retraso, **Ir al directo** recarga la emisión. El vídeo silenciado se desconecta tras 15 segundos en una pestaña oculta y vuelve al mostrarla. Si lo habías pausado, tú decides cuándo volver.
@@ -34,7 +36,7 @@ En Windows verás la CPU y la RAM bajo el QR. En Arch Linux, el diagnóstico ind
 
 1. Ejecuta el instalador y abre **Emite** desde Inicio. Si usas la edición portátil, extrae el ZIP completo y abre `Emite.exe`.
 2. Selecciona **Compartir por enlace** o un receptor y elige **Una ventana** o **Pantalla completa**. El audio del sistema es opcional e incluye las notificaciones.
-3. Pulsa **Empezar a compartir**, elige la fuente y confirma. Muestra el QR o usa **Copiar enlace**.
+3. Pulsa **Empezar a compartir** en la versión estable o **Elegir ventana** / **Elegir pantalla** en `main`. Elige la fuente y confirma. Muestra el QR o usa **Copiar enlace**.
 
 ## Una clase con Emite en Linux
 

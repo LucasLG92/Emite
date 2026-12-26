@@ -6,6 +6,8 @@
 
 ## Share a window or screen
 
+On `main`, the stable **Empezar a compartir** button reads **Elegir ventana** or **Elegir pantalla**. In a narrow window, **Revisar fuente** scrolls to the source and audio options first. Confirm the capture in your desktop portal.
+
 1. Enable screen sharing on the board or TV. For Miracast over Wi-Fi Direct, keep Wi-Fi on. For network receivers, connect both devices to the same LAN.
 2. Select the receiver under **Dispositivos cercanos**. Open **Ajustes** to change the video profile or frame rate before starting.
 3. Choose **Una ventana** for a window or **Pantalla completa** for the whole screen. **Compartir audio del sistema** includes sound from all apps.

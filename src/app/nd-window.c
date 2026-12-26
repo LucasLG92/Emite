@@ -686,7 +686,7 @@ privacy_clicked (GtkButton *button, NdWindow *self)
         g_print ("Privacy activated\n");
       hide_projection_card (self);
       adw_toast_overlay_add_toast (self->toasts, adw_toast_new (
-        "Comprueba la pausa en la pantalla: puede quedar vídeo en el búfer."));
+        "Puede quedar vídeo. Revisa la pantalla."));
     }
   nd_session_log_write (self->log, "PRIVACIDAD %s", self->paused ? "pausa" : "reanudada");
   refresh_controls (self);
@@ -811,8 +811,8 @@ hold_clicked (GtkButton *button, NdWindow *self)
   nd_session_log_write (self->log, "IMAGEN %s", self->frozen ? "fija" : "protegida sin fotograma");
   refresh_controls (self);
   adw_toast_overlay_add_toast (self->toasts, adw_toast_new (self->frozen ?
-    "Comprueba la imagen en el receptor: puede quedar vídeo en el búfer." :
-    "Sin imagen disponible. Se ha activado la pausa de privacidad."));
+    "Puede quedar vídeo. Revisa la pantalla." :
+    "Sin imagen. Privacidad activada."));
 }
 
 static GtkWidget *

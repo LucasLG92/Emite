@@ -6,13 +6,16 @@
 
 ### In development on main
 
+- **Choose window** or **Choose screen** opens the picker. Select the exact source to enable **Share**. Refreshing clears the selection. **F1** opens the shortcut guide.
+- **Privacy** hides your screen. **Freeze** holds the last frame. Both pause stream audio and preserve your mute preference. Windows manages Miracast sound separately.
+
 - **Zoom area** opens a 3 × 3 grid. Choose a tile to magnify that area. The highlighted square shows your current position. In the main window or Mini, use `Ctrl + Shift + arrows` to move, `Ctrl + Shift + Home` to center and `Ctrl + Shift + Z` to toggle zoom. Freeze and Privacy lock the area. A new source starts at 1×.
 - **Screen zoom** reads only the selected rectangle. Window sharing still captures the selected window alone. Emite checks for viewers four times per second while waiting and twice a second during freeze or privacy.
 
 - **Live usage** below the QR shows Emite and its active encoder together. CPU is a share of the whole computer. RAM adds the working sets of both processes, which can count shared pages twice.
 - **Take a break** stops downloads on this device. **Rejoin live** reconnects while the invitation remains valid. With video, **Go live** reloads the live feed after a delay.
 
-- **QR access** (`Ctrl + Shift + L`) enlarges the invitation. **Renew link** replaces the QR and invalidates the old link. **Close access** disconnects browser viewers while keeping a connected display active. Use **Create new link** to invite another group. Previously delivered video may still play briefly. Use Privacy before displaying sensitive content.
+- **Manage access** (`Ctrl + Shift + L`) enlarges the invitation. **Renew link** replaces the QR and invalidates the old link. **Close access** disconnects browser viewers while keeping a connected display active. Use **Create new link** to invite another group. Previously delivered video may still play briefly. Use Privacy before displaying sensitive content.
 - **Still slides** that require resizing or zoom can reuse the last JPEG. Emite checks the complete image before skipping conversion. Moving content automatically returns to normal processing.
 - **Exercise timer** (`Ctrl + Shift + T`) displays a countdown of 1–90 minutes in place of your screen. The encoded stream stays muted. When time runs out, press **Show** to resume. **End timer** returns to the privacy card. Allow for playback delay on receivers. Windows still routes Miracast audio independently.
 - **Share by link with audio** starts the encoder when the first player requests video. After 30 seconds without media requests, Emite releases the encoder and audio input. The same invitation works again while the session is open. The next viewer may wait a few seconds. A muted or paused video in a hidden tab disconnects after 15 seconds. Background listening and picture-in-picture stay active.
@@ -51,13 +54,16 @@ Use a trusted private network. The invitation grants access to unencrypted HTTP.
 
 ### En desarrollo en main
 
+- **Elegir ventana** o **Elegir pantalla** abre el selector. Selecciona la fuente exacta para habilitar **Compartir**. Al actualizar la lista se borra la selección. **F1** abre la guía de atajos.
+- **Privacidad** oculta la pantalla. **Congelar** mantiene la última imagen. Las dos opciones pausan el audio de la emisión y conservan tu ajuste de silencio. Windows gestiona por separado el sonido de Miracast.
+
 - **Zona de zoom** abre una cuadrícula de 3 × 3. Elige la zona que quieres ampliar. El cuadrado iluminado indica la posición actual. En la ventana principal o en Mini usa `Ctrl + Mayús + flechas` para moverte, `Ctrl + Mayús + Inicio` para centrar y `Ctrl + Mayús + Z` para activar o desactivar el zoom. Congelar y Privacidad bloquean el encuadre. Una fuente nueva empieza a 1×.
 - **Zoom de pantalla** lee solo el rectángulo seleccionado. Al compartir una ventana se sigue capturando únicamente esa ventana. Emite comprueba la actividad cuatro veces por segundo en espera y dos al congelar o activar Privacidad.
 
 - **Consumo en directo** bajo el QR suma la actividad de Emite y del codificador activo. La CPU se expresa sobre el total del equipo. La RAM suma la memoria residente de los dos procesos y puede contar dos veces algunas páginas compartidas.
 - **Descansar** detiene las descargas en este dispositivo. **Volver al directo** reconecta si la invitación sigue vigente. En vídeo, **Ir al directo** recarga la emisión si te has quedado atrás.
 
-- **Acceso QR** (`Ctrl + Mayús + L`) amplía la invitación. **Renovar enlace** sustituye el QR e invalida el enlace anterior. **Cerrar acceso** desconecta a los espectadores web y mantiene la proyección en la pantalla conectada. Usa **Crear enlace nuevo** para invitar a otro grupo. El vídeo ya enviado puede seguir reproduciéndose unos segundos. Activa Privacidad antes de abrir información sensible.
+- **Gestionar acceso** (`Ctrl + Mayús + L`) amplía la invitación. **Renovar enlace** sustituye el QR e invalida el enlace anterior. **Cerrar acceso** desconecta a los espectadores web y mantiene la proyección en la pantalla conectada. Usa **Crear enlace nuevo** para invitar a otro grupo. El vídeo ya enviado puede seguir reproduciéndose unos segundos. Activa Privacidad antes de abrir información sensible.
 - **Diapositivas estáticas**. Si hay que reducir la imagen o aplicar zoom, Emite comprueba todos los píxeles antes de reutilizar el último JPEG. Al detectar movimiento vuelve al procesamiento normal.
 - **Temporizador de ejercicio** (`Ctrl + Mayús + T`) muestra una cuenta atrás de 1 a 90 minutos en lugar de la pantalla y silencia el audio de la emisión. Al terminar, pulsa **Mostrar** para reanudar. **Quitar temporizador** vuelve a la tarjeta de privacidad. Puede haber unos segundos de retraso en los receptores. Windows sigue gestionando el sonido de Miracast por separado.
 - **Compartir por enlace con audio** inicia el codificador cuando el primer reproductor solicita vídeo. Tras 30 segundos sin solicitudes multimedia, Emite libera el codificador y la captura de audio. El enlace sigue funcionando mientras la sesión esté abierta. Al volver, el vídeo puede tardar unos segundos en arrancar. El vídeo silenciado o en pausa se desconecta tras 15 segundos en una pestaña oculta. La escucha en segundo plano y el vídeo flotante siguen activos.

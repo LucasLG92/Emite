@@ -24,6 +24,8 @@ Show one window on the classroom display while keeping your notes on your laptop
 
 ## New on `main` · Windows and Arch Linux
 
+**Choose what people can see.** Emite starts with a local link and one window selected. Check the audio and notification notice, then choose a window or screen. On narrow Arch Linux windows, **Revisar fuente** brings the choices into view before capture. On Windows, press **F1** for shortcuts. During a session, **Privacy** hides the picture and **Freeze** keeps the last frame visible.
+
 **Zoom into any of nine areas** with the grid next to Zoom. With Emite in focus, press `Ctrl + Shift + arrows` to move and `Ctrl + Shift + Home` to recenter. Zoom changes what viewers see. It does not hide the rest of the source securely. Use **Privacy** for private content.
 
 In the browser, **Take a break** stops downloads on your device. **Rejoin live** returns to the current session. If video falls behind, **Go live** reconnects to the latest feed. Muted video in a hidden tab sleeps after 15 seconds and resumes when you return. A deliberate pause waits for you to rejoin.
@@ -34,7 +36,7 @@ Windows shows CPU and RAM below the QR. On Arch Linux, diagnostics now tell you 
 
 1. Run the installer and open **Emite** from Start. For the portable edition, extract the full ZIP and run `Emite.exe`.
 2. Select **Share by link** or a receiver, then **One window** or **Full screen**. Optional system audio includes notifications.
-3. Click **Start sharing**, select the source and confirm. Show the QR code or use **Copy link**.
+3. Click **Start sharing** in the stable release or **Choose window** / **Choose screen** on `main`. Select the source and confirm. Show the QR code or use **Copy link**.
 
 ## Start a lesson on Linux
 
